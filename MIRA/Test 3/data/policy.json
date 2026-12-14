@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "paused": false,
+  "allowed_roots": [
+    "D:\\Avyaya\\ Things\\ Things done in this computer\\ Codings\\python\\ codes\\MIRA\\Test 3"
+  ],
+  "allow": {
+    "file_read": true,
+    "file_create": true,
+    "file_modify": true,
+    "file_delete": false,
+    "process_execute": false,
+    "network": false,
+    "microphone": true,
+    "screen_observe": true,
+    "self_modify": true
+  },
+  "require_approval": [
+    "file_delete",
+    "process_execute",
+    "network"
+  ]
+}

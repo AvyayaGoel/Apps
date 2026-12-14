@@ -1,0 +1,6 @@
+{
+  "practice_apps": true,
+  "memory": true,
+  "speech_output": true,
+  "microphone": false
+}
