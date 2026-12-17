@@ -32,7 +32,9 @@ from physics.environments import DEFAULT_ENVIRONMENT, ENVIRONMENTS, Environment,
 from physics.materials import CUSTOM_MATERIAL, DEFAULT_MATERIAL, MATERIALS, material_names
 from physics.math3d import IDENTITY_Q, Vec3, q_from_euler_yxz, q_norm, q_to_euler_yxz, v_len, v_sub
 from physics.shapes import Shape, default_shape_for_kind
-from physics.world import PhysicsWorld, Spring, WorldSettings
+from physics.world import (
+    SPRING_COIL_RADIUS, SPRING_DEFAULT_LENGTH, SPRING_END_RADIUS, PhysicsWorld, Spring, WorldSettings,
+)
 from render.gl_widget import SandboxGLWidget
 from scene_io import world_from_dict, world_to_dict
 from ui.catalog_card import CatalogCard
@@ -94,6 +96,7 @@ class ViewportCanvas(QWidget):
         self.rail: QWidget | None = None
         self.dock: QWidget | None = None
         self.telemetry: QWidget | None = None
+        self.spring_telemetry: QWidget | None = None
         self.hint: QWidget | None = None
         self.inspector: QWidget | None = None
         self.panels: dict[str, QWidget] = {}
@@ -127,8 +130,10 @@ class ViewportCanvas(QWidget):
             panel.setFixedHeight(max(280, h - 190) if panel_key == "add" else max(280, h - 262))
             self._place(panel, 80, 86)
         if self.inspector is not None:
-            self.inspector.setFixedHeight(max(280, h - 196))
-            self._place(self.inspector, w - self.inspector.width() - 16, 86)
+            inspector_y = max(86, self.view_pill.y() + self.view_pill.height() + 8) \
+                if self.view_pill is not None else 86
+            self.inspector.setFixedHeight(max(280, h - 110 - inspector_y))
+            self._place(self.inspector, w - self.inspector.width() - 16, inspector_y)
         dock_x = (w - self.dock.width()) // 2 if self.dock is not None else w // 2
         dock_y = h - (self.dock.height() if self.dock else 0) - 16
         self._place(self.dock, dock_x, dock_y)
@@ -157,14 +162,15 @@ class MainWindow(QMainWindow):
         self._playing = True
         self.selected_id: int | None = None
         self.placing_kind: str | None = None
+        self.placing_spring = False
         self.placing_object_id: str | None = None
         self._catalog_selected_id: str = "crate"
         self._catalog_filter: str = "All"
         self._catalog_cards: dict[str, CatalogCard] = {}
         self._last_shape_kind = "sphere"
         self.tool = "select"
-        self.link_mode = False
-        self.link_first_id: int | None = None
+        self.selected_spring_id: int | None = None
+        self._pending_spring_endpoint: tuple[int, str] | None = None
         self.spawn_material = DEFAULT_MATERIAL
         self._undo_stack: list[dict] = []
         self._syncing = False
@@ -178,7 +184,10 @@ class MainWindow(QMainWindow):
         self.gl = SandboxGLWidget(self.world, self)
         self.gl.set_environment(self.environment)
         self.gl.on_selected = self._on_viewport_selected
+        self.gl.on_spring_selected = self._on_viewport_spring_selected
+        self.gl.on_spring_endpoint_clicked = self._on_viewport_spring_endpoint_clicked
         self.gl.on_place = self._place_at
+        self.gl.on_place_spring = self._place_spring_at
         self.gl.on_drag_started = self._push_undo
         self.gl.on_object_changed = lambda _body: self._refresh_inspector()
         self.gl.on_hover_ground = self._on_hover_ground
@@ -212,6 +221,7 @@ class MainWindow(QMainWindow):
         self._build_help_panel()
         self.canvas.panels = self._panel_frames
         self.canvas.inspector = self.inspector_frame
+        self._build_spring_telemetry_overlay()
 
         self._sync_environment_ui()
         self._sync_physics_controls()
@@ -226,6 +236,10 @@ class MainWindow(QMainWindow):
         self._stats_timer = QTimer(self)
         self._stats_timer.timeout.connect(self._refresh_stats_panel)
         self._stats_timer.start(500)
+
+        self._spring_overlay_timer = QTimer(self)
+        self._spring_overlay_timer.timeout.connect(self._refresh_spring_overlay)
+        self._spring_overlay_timer.start(100)
 
         QTimer.singleShot(0, self.canvas._layout_overlays)
 
@@ -289,6 +303,8 @@ class MainWindow(QMainWindow):
         self.gl.set_world(world)
         self.gl.playing = self._playing
         self.selected_id = None
+        self.selected_spring_id = None
+        self._pending_spring_endpoint = None
         self._stress_ids = []
         self._sync_physics_controls()
         self._refresh_spring_list()
@@ -335,18 +351,66 @@ class MainWindow(QMainWindow):
             return None
         return self.world.get_body(self.selected_id)
 
-    def _on_viewport_selected(self, body_id: int | None) -> None:
-        if self.link_mode and body_id is not None:
-            self._handle_link_pick(body_id)
-            return
+    def _on_viewport_selected(self, body_id: int | None, world_point: Vec3 | None = None) -> bool:
+        if body_id is not None and self._pending_spring_endpoint is not None and world_point is not None:
+            spring_id, endpoint = self._pending_spring_endpoint
+            spring = next((item for item in self.world.springs if item.id == spring_id), None)
+            body = self.world.get_body(body_id)
+            if spring is not None and body is not None:
+                self._push_undo()
+                self.world.connect_spring_endpoint(spring, endpoint, body, world_point)
+                self._select_spring(spring.id)
+                self._refresh_spring_list()
+                self._set_hint(f"Connected spring #{spring.id} to {body.describe()}")
+                return True
         self._select_plain(body_id)
+        return False
+
+    def _on_viewport_spring_selected(self, spring_id: int) -> None:
+        self._select_spring(spring_id)
+
+    def _on_viewport_spring_endpoint_clicked(self, spring_id: int, endpoint: str) -> None:
+        spring = next((item for item in self.world.springs if item.id == spring_id), None)
+        if spring is None:
+            return
+        if getattr(spring, f"{endpoint}_id") is not None:
+            self._push_undo()
+            self.world.disconnect_spring(spring)
+            self._pending_spring_endpoint = None
+            self._select_spring(spring_id)
+            self._refresh_spring_list()
+            self._set_hint(f"Disconnected both ends of spring #{spring_id}")
+            return
+        self.selected_id = None
+        self.selected_spring_id = spring_id
+        self._pending_spring_endpoint = (spring_id, endpoint)
+        self.gl.set_selected_id(None)
+        self.gl.set_selected_spring_endpoint(spring_id, endpoint)
+        self._refresh_inspector()
+        self._update_dock_actions()
+        self._set_hint(f"Spring #{spring_id}: click a body to connect endpoint {endpoint.upper()} · Esc to cancel")
+
+    def _select_spring(self, spring_id: int | None) -> None:
+        spring = next((item for item in self.world.springs if item.id == spring_id), None)
+        self.selected_id = None
+        self.selected_spring_id = spring.id if spring is not None else None
+        self._pending_spring_endpoint = None
+        self.gl.set_selected_id(None)
+        self.gl.set_selected_spring_endpoint(self.selected_spring_id)
+        self._refresh_inspector()
+        self._update_dock_actions()
+        if spring is not None:
+            self._set_hint(f"Spring #{spring.id} selected · click an endpoint to connect or disconnect")
 
     def _select_plain(self, body_id: int | None) -> None:
         self.selected_id = body_id
+        self.selected_spring_id = None
+        self._pending_spring_endpoint = None
         self.gl.set_selected_id(body_id)
+        self.gl.set_selected_spring_endpoint(None)
         self._refresh_inspector()
         self._update_dock_actions()
-        if body_id is not None and not self.link_mode and self.placing_kind is None:
+        if body_id is not None and self.placing_kind is None and not self.placing_spring:
             self._set_hint("Drag to move · Right-drag pans · Scroll zooms")
 
     # ------------------------------------------------------- overlay helpers
@@ -455,13 +519,24 @@ class MainWindow(QMainWindow):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _c=False, v=view: self.gl.camera.set_view(v))
             layout.addWidget(btn)
-        focus_btn = QPushButton("Focus")
-        focus_btn.setIcon(make_icon("focus"))
-        focus_btn.setIconSize(QSize(18, 18))
-        focus_btn.setObjectName("viewButton")
-        focus_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        focus_btn.clicked.connect(self._focus_camera)
-        layout.addWidget(focus_btn)
+        self.focus_btn = QPushButton("Focus")
+        self.focus_btn.setIcon(make_icon("focus"))
+        self.focus_btn.setIconSize(QSize(18, 18))
+        self.focus_btn.setObjectName("viewButton")
+        self.focus_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.focus_btn.clicked.connect(self._focus_camera)
+        focus_column = QVBoxLayout()
+        focus_column.setContentsMargins(0, 0, 0, 0)
+        focus_column.setSpacing(2)
+        focus_column.addWidget(self.focus_btn)
+        self.exit_focus_btn = QPushButton("Exit Focus")
+        self.exit_focus_btn.setIcon(make_icon("close"))
+        self.exit_focus_btn.setIconSize(QSize(16, 16))
+        self.exit_focus_btn.setObjectName("viewButton")
+        self.exit_focus_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.exit_focus_btn.clicked.connect(self._exit_camera_focus)
+        focus_column.addWidget(self.exit_focus_btn)
+        layout.addLayout(focus_column)
         self.canvas.view_pill = self._overlay(frame)
 
     def _build_rail(self) -> None:
@@ -612,7 +687,7 @@ class MainWindow(QMainWindow):
             "rotate": "Rotate: drag the selected body to turn it",
             "scale": "Scale: drag the selected body to resize it",
         }
-        if self.placing_kind is None and not self.link_mode:
+        if self.placing_kind is None and not self.placing_spring and self._pending_spring_endpoint is None:
             self._set_hint(hints.get(tool, ""))
 
     def _on_quick_add_clicked(self, kind: str) -> None:
@@ -625,8 +700,8 @@ class MainWindow(QMainWindow):
             self, kind: str | None, shape_override: Shape | None = None,
             object_id: str | None = None, rotation_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
     ) -> None:
-        if kind is not None and self.link_mode:
-            self._set_link_mode(False)
+        if kind is not None and self.placing_spring:
+            self._set_spring_placing(False)
         self.placing_kind = kind
         self.placing_object_id = object_id if kind is not None else None
         self.gl.placing_kind = kind
@@ -652,14 +727,24 @@ class MainWindow(QMainWindow):
 
     def _update_dock_actions(self) -> None:
         body = self.selected_body()
-        for btn in (getattr(self, "dock_kick_btn", None), getattr(self, "dock_dup_btn", None),
-                    getattr(self, "dock_delete_btn", None)):
-            if btn is not None:
-                btn.setEnabled(body is not None)
-        if self.dock_kick_btn is not None:
-            self.dock_kick_btn.setEnabled(body is not None and not body.is_static)
+        spring_selected = any(spring.id == self.selected_spring_id for spring in self.world.springs)
+        kick = getattr(self, "dock_kick_btn", None)
+        duplicate = getattr(self, "dock_dup_btn", None)
+        delete = getattr(self, "dock_delete_btn", None)
+        if kick is not None:
+            kick.setEnabled(body is not None and not body.is_static)
+        if duplicate is not None:
+            duplicate.setEnabled(body is not None)
+        if delete is not None:
+            delete.setEnabled(body is not None or spring_selected)
 
     def _focus_camera(self) -> None:
+        spring = next((item for item in self.world.springs if item.id == self.selected_spring_id), None)
+        if spring is not None:
+            a, _a_velocity = self.world.spring_endpoint_state(spring, "a")
+            b, _b_velocity = self.world.spring_endpoint_state(spring, "b")
+            self.gl.focus_spring(spring.id, max(6.0, min(40.0, v_len(v_sub(b, a)) * 2.5)))
+            return
         body = self.selected_body()
         if body is not None:
             dist = max(6.0, min(22.0, body.shape.bounding_radius() * 6.0))
@@ -667,6 +752,156 @@ class MainWindow(QMainWindow):
         else:
             self.gl.clear_body_focus()
             self.gl.camera.focus((0.0, 1.0, 0.0), 16.0)
+
+    def _exit_camera_focus(self) -> None:
+        self.gl.clear_body_focus()
+
+    def _set_spring_placing(self, on: bool) -> None:
+        was_placing = self.placing_spring
+        if on:
+            self._set_placing(None)
+            self._pending_spring_endpoint = None
+        self.placing_spring = bool(on)
+        self.gl.placing_spring = self.placing_spring
+        if hasattr(self, "place_spring_btn"):
+            self.place_spring_btn.blockSignals(True)
+            self.place_spring_btn.setChecked(self.placing_spring)
+            self.place_spring_btn.blockSignals(False)
+        self.gl._update_placement_preview()
+        self.gl._update_cursor()
+        if self.placing_spring:
+            self._set_hint("Place spring: click the ground · then click an endpoint and a body to connect")
+        elif was_placing:
+            self._set_hint("Spring placement stopped")
+        self._update_cancel_btn()
+        self.canvas._layout_overlays()
+
+    def _build_spring_telemetry_overlay(self) -> None:
+        frame = self._frame("springTelemetryOverlay")
+        frame.setFixedWidth(350)
+        frame.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(13, 10, 13, 11)
+        layout.setSpacing(5)
+
+        header = QHBoxLayout()
+        self.spring_telemetry_title = make_label("Spring", "bodyTitle")
+        header.addWidget(self.spring_telemetry_title)
+        header.addStretch(1)
+        self.spring_telemetry_state = make_label("UNCONNECTED", "muted")
+        header.addWidget(self.spring_telemetry_state)
+        layout.addLayout(header)
+
+        self.spring_telemetry_endpoints = make_label("Free end ↔ Free end", "muted")
+        self.spring_telemetry_endpoints.setWordWrap(True)
+        layout.addWidget(self.spring_telemetry_endpoints)
+
+        values = QGridLayout()
+        values.setContentsMargins(0, 0, 0, 0)
+        values.setHorizontalSpacing(8)
+        values.setVerticalSpacing(3)
+        values.addWidget(make_label("Extension", "statRowLabel"), 0, 0)
+        self.spring_telemetry_extension = make_label("+0.000 m", "statRowValue")
+        self.spring_telemetry_extension.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        values.addWidget(self.spring_telemetry_extension, 0, 1)
+        values.addWidget(make_label("Tension / compression", "statRowLabel"), 1, 0)
+        self.spring_telemetry_tension = make_label("+0.0 N", "statRowValue")
+        self.spring_telemetry_tension.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        values.addWidget(self.spring_telemetry_tension, 1, 1)
+        layout.addLayout(values)
+
+        layout.addWidget(make_label("Force on B · damping included", "statRowLabel"))
+        self.spring_telemetry_force = make_label("(+0.0, +0.0, +0.0) N", "statRowValue")
+        self.spring_telemetry_force.setWordWrap(True)
+        layout.addWidget(self.spring_telemetry_force)
+        self.spring_telemetry_frame = self._overlay(frame)
+        self.canvas.spring_telemetry = self.spring_telemetry_frame
+
+    def _refresh_spring_overlay(self) -> None:
+        frame = getattr(self, "spring_telemetry_frame", None)
+        if frame is None:
+            return
+        spring = self.gl._telemetry_spring() if self.gl._telemetry_body() is None else None
+        if spring is None:
+            frame.hide()
+            return
+        a_position, a_velocity = self.world.spring_endpoint_state(spring, "a")
+        b_position, b_velocity = self.world.spring_endpoint_state(spring, "b")
+        extension, tension, force_on_b = spring.measure_points(
+            a_position, a_velocity, b_position, b_velocity)
+        a_body = self.world.get_body(spring.a_id) if spring.a_id is not None else None
+        b_body = self.world.get_body(spring.b_id) if spring.b_id is not None else None
+        connected = int(a_body is not None) + int(b_body is not None)
+        self.spring_telemetry_title.setText(f"Spring #{spring.id}")
+        self.spring_telemetry_state.setText(f"CONNECTED {connected}/2" if connected else "UNCONNECTED")
+        self.spring_telemetry_endpoints.setText(
+            f"{a_body.describe() if a_body else 'Free end'}  ↔  "
+            f"{b_body.describe() if b_body else 'Free end'}")
+        self.spring_telemetry_extension.setText(f"{extension:+.3f} m")
+        self.spring_telemetry_tension.setText(f"{tension:+.1f} N")
+        self.spring_telemetry_force.setText(
+            f"({force_on_b[0]:+.1f}, {force_on_b[1]:+.1f}, {force_on_b[2]:+.1f}) N")
+
+        center = self.gl._project_point(tuple((a_position[i] + b_position[i]) * 0.5 for i in range(3)))
+        projected_a, projected_b = self.gl._project_point(a_position), self.gl._project_point(b_position)
+        if center is None or projected_a is None or projected_b is None:
+            frame.hide()
+            return
+        frame.adjustSize()
+        panel_width, panel_height = frame.width(), frame.height()
+        spring_left = min(projected_a[0], projected_b[0])
+        spring_right = max(projected_a[0], projected_b[0])
+        spring_top = min(projected_a[1], projected_b[1])
+        spring_bottom = max(projected_a[1], projected_b[1])
+        for body in (a_body, b_body):
+            if body is None:
+                continue
+            projected_body = self.gl._projected_body(body)
+            if projected_body is None:
+                continue
+            body_x, body_y, _depth, body_radius = projected_body
+            spring_left = min(spring_left, body_x - body_radius)
+            spring_right = max(spring_right, body_x + body_radius)
+            spring_top = min(spring_top, body_y - body_radius)
+            spring_bottom = max(spring_bottom, body_y + body_radius)
+        right_x = spring_right + 24.0
+        left_x = spring_left - 24.0 - panel_width
+        below_y = spring_bottom + 20.0
+        above_y = spring_top - 20.0 - panel_height
+        if right_x + panel_width <= self.canvas.width() - 8.0:
+            panel_x = right_x
+            panel_y = center[1] - panel_height * 0.5
+        elif left_x >= 8.0:
+            panel_x = left_x
+            panel_y = center[1] - panel_height * 0.5
+        elif below_y + panel_height <= self.canvas.height() - 8.0:
+            panel_x = center[0] - panel_width * 0.5
+            panel_y = below_y
+        elif above_y >= 8.0:
+            panel_x = center[0] - panel_width * 0.5
+            panel_y = above_y
+        else:
+            room = (self.canvas.width() - spring_right, spring_left,
+                    self.canvas.height() - spring_bottom, spring_top)
+            side = max(range(4), key=room.__getitem__)
+            if side == 0:
+                panel_x = right_x
+                panel_y = center[1] - panel_height * 0.5
+            elif side == 1:
+                panel_x = left_x
+                panel_y = center[1] - panel_height * 0.5
+            elif side == 2:
+                panel_x = center[0] - panel_width * 0.5
+                panel_y = below_y
+            else:
+                panel_x = center[0] - panel_width * 0.5
+                panel_y = above_y
+        panel_x = max(8, min(int(panel_x), self.canvas.width() - panel_width - 8))
+        panel_y = max(8, min(int(panel_y), self.canvas.height() - panel_height - 8))
+        frame.move(panel_x, panel_y)
+        if not frame.isVisible():
+            frame.show()
+            frame.raise_()
 
     # -------------------------------------------------------------- inspector
     def _build_inspector(self) -> None:
@@ -1108,15 +1343,15 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(make_label("Springs", "panelTitle"))
         layout.addWidget(make_label(
-            "Link two bodies with a spring. Select the first body, arm Link, "
-            "then click the second body.", "muted"))
-        self.link_btn = QPushButton("Link two bodies…")
-        self.link_btn.setIcon(make_icon("link"))
-        self.link_btn.setIconSize(QSize(20, 20))
-        self.link_btn.setCheckable(True)
-        self.link_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.link_btn.toggled.connect(lambda on: self._set_link_mode(bool(on)))
-        layout.addWidget(self.link_btn)
+            "Place the spring on the ground, click an end, then click a body to connect it. "
+            "Click either connected end to disconnect both.", "muted"))
+        self.place_spring_btn = QPushButton("Place spring on surface")
+        self.place_spring_btn.setIcon(make_icon("link"))
+        self.place_spring_btn.setIconSize(QSize(20, 20))
+        self.place_spring_btn.setCheckable(True)
+        self.place_spring_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.place_spring_btn.toggled.connect(self._set_spring_placing)
+        layout.addWidget(self.place_spring_btn)
         clear_springs_btn = QPushButton("Clear springs")
         clear_springs_btn.setIcon(make_icon("trash"))
         clear_springs_btn.setIconSize(QSize(20, 20))
@@ -1171,12 +1406,14 @@ class MainWindow(QMainWindow):
             "1 / 2 / 3 — iso / top / front · F — focus<br><br>"
             "<b>Editing</b><br>"
             "Click a body — select · drag it — move<br>"
+            "Place a spring, select an end, then click a body to connect<br>"
+            "Click either connected end to disconnect both<br>"
             "W move · E rotate · R scale · Shift-drag — vertical<br>"
             "Del — delete · Ctrl+D — duplicate · Ctrl+Z — undo<br><br>"
             "<b>Simulation</b><br>"
             "Space — play / pause · . — step once<br>"
             "Ctrl+S / Ctrl+O — save / load scene<br>"
-            "Esc — cancel placing / linking, then close panels"
+            "Esc — cancel placing / endpoint selection, then close panels"
         )
         lbl = make_label(text, "muted")
         lbl.setTextFormat(Qt.TextFormat.RichText)
@@ -1583,13 +1820,17 @@ class MainWindow(QMainWindow):
 
     def _delete_selected(self) -> None:
         body = self.selected_body()
-        if body is None:
+        if body is not None:
+            self._push_undo()
+            self.world.remove_body(body)
+            self._select_plain(None)
+            self._refresh_spring_list()
+            self._set_hint("Deleted")
             return
-        self._push_undo()
-        self.world.remove_body(body)
-        self._select_plain(None)
-        self._refresh_spring_list()
-        self._set_hint("Deleted")
+        spring = next((item for item in self.world.springs if item.id == self.selected_spring_id), None)
+        if spring is not None:
+            self._remove_spring(spring)
+            self._set_hint("Spring removed")
 
     def _clear_all(self) -> None:
         if not self.world.bodies and not self.world.springs:
@@ -1605,83 +1846,60 @@ class MainWindow(QMainWindow):
             return
         self._push_undo()
         self.world.springs.clear()
+        self.selected_spring_id = None
+        self._pending_spring_endpoint = None
+        self.gl.set_selected_spring_endpoint(None)
         self._refresh_spring_list()
+        self._update_dock_actions()
 
     # ------------------------------------------------------------------ springs
-    def _set_link_mode(self, on: bool) -> None:
-        self.link_mode = bool(on)
-        self.gl.pick_only = bool(on)
-        if hasattr(self, "link_btn"):
-            self.link_btn.blockSignals(True)
-            self.link_btn.setChecked(bool(on))
-            self.link_btn.blockSignals(False)
-        if on:
-            self.link_first_id = self.selected_id
-            if self.link_first_id is None:
-                self._set_hint("Link: click the first body")
-            else:
-                self._set_hint("Link: click the second body")
-        else:
-            self.link_first_id = None
-            if self.placing_kind is None:
-                self._set_hint("Spring linking off")
-        self._update_cancel_btn()
-
-    def _handle_link_pick(self, body_id: int) -> None:
-        if self.link_first_id is None:
-            self.link_first_id = body_id
-            self._select_plain(body_id)
-            self._set_hint("Link: click the second body")
-            return
-        if body_id == self.link_first_id:
-            self._set_hint("Link: choose a different second body")
-            return
-        a = self.world.get_body(self.link_first_id)
-        b = self.world.get_body(body_id)
-        if a is None or b is None:
-            self.link_first_id = None
-            return
+    def _place_spring_at(self, point: Vec3) -> None:
         self._push_undo()
-        rest = max(v_len(v_sub(b.position, a.position)), 0.2)
-        dyn_masses = [x.mass for x in (a, b) if not x.is_static]
-        support = min(dyn_masses) if dyn_masses else 1000.0
-        gravity_mag = abs(self.world.settings.gravity[1])
-        if gravity_mag > 0.01:
-            stiffness = support * gravity_mag / max(rest * 0.15, 0.05)
-        else:
-            stiffness = support * 80.0
-        stiffness = max(100.0, min(500000.0, stiffness))
-        if a.is_static or b.is_static:
-            m_eff = dyn_masses[0] if dyn_masses else 1000.0
-        else:
-            m_eff = a.mass * b.mass / (a.mass + b.mass)
-        damping = 0.35 * 2.0 * math.sqrt(stiffness * m_eff)
-        self.world.add_spring(Spring(a.id, b.id, rest, stiffness, damping))
-        self._set_link_mode(False)
-        self._select_plain(b.id)
+        center_y = point[1] + SPRING_COIL_RADIUS + SPRING_END_RADIUS * 0.35
+        half_length = SPRING_DEFAULT_LENGTH * 0.5
+        spring = Spring(
+            None, None, SPRING_DEFAULT_LENGTH, stiffness=1000.0, damping=20.0,
+            a_position=(point[0] - half_length, center_y, point[2]),
+            b_position=(point[0] + half_length, center_y, point[2]),
+        )
+        self.world.add_spring(spring)
+        self._set_spring_placing(False)
+        self._select_spring(spring.id)
         self._refresh_spring_list()
-        self._set_hint(f"Spring created ({format_mass(support)} supported, k={stiffness:.0f} N/m)")
+        self._set_hint(f"Spring #{spring.id} placed · click either end, then a body to connect it")
 
     def _refresh_spring_list(self) -> None:
         if not hasattr(self, "_spring_list_layout"):
             return
-        # drop springs whose bodies vanished (e.g. after load/undo remaps)
-        self.world.springs = [
-            s for s in self.world.springs
-            if self.world.get_body(s.a_id) is not None and self.world.get_body(s.b_id) is not None
-        ]
+        spring_ids = {spring.id for spring in self.world.springs}
+        if self.selected_spring_id is not None and self.selected_spring_id not in spring_ids:
+            self.selected_spring_id = None
+            self._pending_spring_endpoint = None
+            self.gl.set_selected_spring_endpoint(None)
+            self._update_dock_actions()
         _clear_layout(self._spring_list_layout)
         if not self.world.springs:
             self._spring_list_layout.addWidget(make_label("No springs yet.", "muted"))
             return
         for spring in list(self.world.springs):
-            a = self.world.get_body(spring.a_id)
-            b = self.world.get_body(spring.b_id)
-            cell = QWidget()
+            for endpoint in ("a", "b"):
+                body_id = getattr(spring, f"{endpoint}_id")
+                if body_id is not None and self.world.get_body(body_id) is None:
+                    setattr(spring, f"{endpoint}_id", None)
+                    setattr(spring, f"{endpoint}_local", (0.0, 0.0, 0.0))
+            a = self.world.get_body(spring.a_id) if spring.a_id is not None else None
+            b = self.world.get_body(spring.b_id) if spring.b_id is not None else None
+            cell = QFrame()
+            cell.setObjectName("springSettingsCard")
             cl = QVBoxLayout(cell)
-            cl.setContentsMargins(0, 0, 0, 0)
+            cl.setContentsMargins(10, 8, 10, 10)
             cl.setSpacing(6)
-            cl.addWidget(make_label(f"{a.describe() if a else '?'} <-> {b.describe() if b else '?'}", "chipText"))
+            title = make_label(
+                f"Spring #{spring.id} · {a.describe() if a else 'Free end'} ↔ "
+                f"{b.describe() if b else 'Free end'}", "chipText")
+            title.setWordWrap(True)
+            cl.addWidget(title)
+
             stiff = LabeledSlider("Stiffness", 100, 500000, spring.stiffness, step=100, decimals=0, unit="N/m",
                                   spin_step=1000)
             stiff.value_changed.connect(lambda v, s=spring: setattr(s, "stiffness", float(v)))
@@ -1693,11 +1911,12 @@ class MainWindow(QMainWindow):
             del_btn.clicked.connect(lambda _c=False, s=spring: self._remove_spring(s))
             cl.addWidget(del_btn)
             self._spring_list_layout.addWidget(cell)
-            self._spring_list_layout.addWidget(self._divider(horizontal=True))
 
     def _remove_spring(self, spring: Spring) -> None:
         self._push_undo()
         self.world.remove_spring(spring)
+        if self.selected_spring_id == spring.id:
+            self._select_spring(None)
         self._refresh_spring_list()
 
     # -------------------------------------------------------------------- stats
@@ -1735,6 +1954,11 @@ class MainWindow(QMainWindow):
                     f"Placing {self.placing_kind} at ({point[0]:.1f}, {point[2]:.1f}) — click to place · Esc to stop")
             else:
                 self._set_hint(f"Placing {self.placing_kind} — point at the ground · Esc to stop")
+        elif self.placing_spring:
+            if point is not None:
+                self._set_hint(f"Placing spring at ({point[0]:.1f}, {point[2]:.1f}) — click to place · Esc to stop")
+            else:
+                self._set_hint("Placing spring — point at the ground · Esc to stop")
 
     # --------------------------------------------------------------- save/load
     def _save_scene(self) -> None:
@@ -1802,10 +2026,12 @@ class MainWindow(QMainWindow):
     def _update_cancel_btn(self) -> None:
         if not hasattr(self, "cancel_btn"):
             return
-        show = self.placing_kind is not None or self.link_mode
+        show = (self.placing_kind is not None or self.placing_spring
+                or self._pending_spring_endpoint is not None)
         self.cancel_btn.setVisible(show)
         if show:
-            self.cancel_btn.setText("Stop placing" if self.placing_kind is not None else "Cancel link")
+            self.cancel_btn.setText(
+                "Stop placing" if self.placing_kind is not None or self.placing_spring else "Cancel endpoint")
         self.canvas._layout_overlays()
 
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt naming)
@@ -1816,18 +2042,25 @@ class MainWindow(QMainWindow):
         if event.type() == QEvent.Type.KeyPress and event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_QuoteLeft):
             if isinstance(obj, QComboBox) and obj.view().isVisible():
                 return super().eventFilter(obj, event)
-            if self.placing_kind is not None or self.link_mode or self._open_panel_name is not None:
+            if (self.placing_kind is not None or self.placing_spring
+                    or self._pending_spring_endpoint is not None or self._open_panel_name is not None):
                 self._on_escape()
                 return True
         return super().eventFilter(obj, event)
 
     def _on_escape(self) -> None:
-        if self.link_mode:
-            self._set_link_mode(False)
-        elif self.placing_kind is not None:
+        if self.placing_kind is not None:
             self._set_placing(None)
             self._set_hint("Placement cancelled")
+        elif self.placing_spring:
+            self._set_spring_placing(False)
+            self._set_hint("Spring placement cancelled")
+        elif self._pending_spring_endpoint is not None:
+            self._pending_spring_endpoint = None
+            self.gl.set_selected_spring_endpoint(self.selected_spring_id)
+            self._update_cancel_btn()
+            self._set_hint("Endpoint selection cancelled")
         elif self._open_panel_name is not None:
             self._open_panel(None)
-        elif self.selected_id is not None:
+        elif self.selected_id is not None or self.selected_spring_id is not None:
             self._select_plain(None)

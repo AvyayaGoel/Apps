@@ -1,9 +1,8 @@
 """
 shaders.py - the two V2 shader programs.
 
-* lit    - per-body lambert+specular with hemisphere ambient and fog.
-           One unit cylinder mesh is reused for springs/axes by stretching
-           it between two points, so helpers cost no extra geometry code.
+* lit    - lambert+specular with hemisphere ambient and fog. A unit cylinder
+           is reused for axes; springs use a shared tubular coil mesh.
 * ground - procedural grid disc: grid lines are computed in the fragment
            shader from world position (with fwidth AA), fading radially
            into the fog colour. No texture, no terrain meshline loop.
@@ -24,7 +23,7 @@ out vec3 vNormal;
 void main() {
     vec4 world = uModel * vec4(aPos, 1.0);
     vWorldPos = world.xyz;
-    vNormal = mat3(uModel) * aNormal;
+    vNormal = transpose(inverse(mat3(uModel))) * aNormal;
     gl_Position = uProj * uView * world;
 }
 """

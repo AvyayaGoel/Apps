@@ -3,7 +3,7 @@ gl_widget.py - the V2 viewport.
 
 Rendering: shared VAOs per shape (one draw call per body), a shader sky dome
 with sun, procedural grid ground, per-place scenery meshes, blob shadows,
-spring cylinders and a placement ghost. No immediate mode anywhere.
+helical spring coils and a placement ghost. No immediate mode anywhere.
 
 Interaction (the widget owns the pointer, the window owns the scene):
   left-drag empty space   orbit          right-drag   pan      wheel zoom
@@ -32,9 +32,13 @@ from physics.math3d import (
     v_add, v_cross, v_dot, v_len, v_norm, v_scale, v_sub,
 )
 from physics.shapes import Shape, default_shape_for_kind
-from physics.world import FIXED_DT, PhysicsWorld
+from physics.world import (
+    FIXED_DT, SPRING_COIL_RADIUS, SPRING_END_RADIUS, SPRING_DEFAULT_LENGTH, PhysicsWorld, Spring,
+)
 from render.camera import OrbitCamera
-from render.meshes import Mesh, build_disc, build_ring, build_shape_mesh, build_sphere, build_unit_cylinder
+from render.meshes import (
+    Mesh, build_disc, build_helical_spring, build_ring, build_shape_mesh, build_sphere, build_unit_cylinder,
+)
 from render.scenery import generate_scenery, generate_stars
 from render.shaders import GROUND_FRAG, GROUND_VERT, LIT_FRAG, LIT_VERT, SIMPLE_FRAG, SIMPLE_VERT, SKY_FRAG, SKY_VERT, \
     TEXTURED_FRAG, TEXTURED_VERT, ShaderProgram
@@ -78,18 +82,26 @@ class SandboxGLWidget(QOpenGLWidget):
         self.playing = True
         self.tool = "select"
         self.placing_kind: str | None = None
+        self.placing_spring = False
         self.placing_shape: Shape | None = None
         self.placing_quat = IDENTITY_Q
         self.placing_ground_offset = 0.0
         self.pick_only = False
         self.selected_id: int | None = None
+        self.selected_spring_id: int | None = None
+        self.selected_spring_endpoint: tuple[int, str] | None = None
         self.focused_body_id: int | None = None
+        self.focused_spring_id: int | None = None
         self._hover_body_id: int | None = None
+        self._hover_spring_id: int | None = None
         self._pointer_pos: QPoint | None = None
 
         # callbacks assigned by MainWindow
         self.on_selected = None
+        self.on_spring_selected = None
+        self.on_spring_endpoint_clicked = None
         self.on_place = None
+        self.on_place_spring = None
         self.on_drag_started = None
         self.on_object_changed = None
         self.on_hover_ground = None
@@ -104,6 +116,7 @@ class SandboxGLWidget(QOpenGLWidget):
         self._shape_cache: dict[tuple, tuple[int, int, list[int]]] = {}
         self._decor: list[tuple[int, int, list[int], tuple]] = []
         self._cyl_vao: tuple[int, int, list[int]] | None = None
+        self._spring_vao: tuple[int, int, list[int]] | None = None
         self._disc_vao: tuple[int, int, list[int]] | None = None
         self._ring_vao: tuple[int, int, list[int]] | None = None
         self._sky_vao: tuple[int, int, list[int]] | None = None
@@ -141,8 +154,12 @@ class SandboxGLWidget(QOpenGLWidget):
     def set_world(self, world: PhysicsWorld) -> None:
         self.world = world
         self.selected_id = None
+        self.selected_spring_id = None
+        self.selected_spring_endpoint = None
         self.focused_body_id = None
+        self.focused_spring_id = None
         self._hover_body_id = None
+        self._hover_spring_id = None
         self._drag_body = None
         self._drag_mode = None
         self.update()
@@ -152,25 +169,62 @@ class SandboxGLWidget(QOpenGLWidget):
         self._update_hover_body()
         self.update()
 
+    def set_selected_spring_id(self, spring_id: int | None) -> None:
+        self.selected_spring_id = spring_id
+        if spring_id is None:
+            self.selected_spring_endpoint = None
+        self._update_hover_body()
+        self.update()
+
+    def set_selected_spring_endpoint(self, spring_id: int | None, endpoint: str | None = None) -> None:
+        self.selected_spring_id = spring_id
+        self.selected_spring_endpoint = (spring_id, endpoint) if spring_id is not None and endpoint else None
+        self.update()
+
     def focus_body(self, body_id: int, distance: float | None = None) -> None:
         body = self.world.get_body(body_id)
         if body is None:
             return
         self.focused_body_id = body_id
+        self.focused_spring_id = None
         self.camera.focus(body.position, distance)
+        self.update()
+
+    def focus_spring(self, spring_id: int, distance: float | None = None) -> None:
+        spring = next((item for item in self.world.springs if item.id == spring_id), None)
+        center = self._spring_center(spring) if spring is not None else None
+        if center is None:
+            return
+        self.focused_body_id = None
+        self.focused_spring_id = spring_id
+        self.camera.focus(center, distance)
         self.update()
 
     def clear_body_focus(self) -> None:
         self.focused_body_id = None
+        self.focused_spring_id = None
 
     def _sync_focused_body(self) -> None:
-        if self.focused_body_id is None:
-            return
-        body = self.world.get_body(self.focused_body_id)
-        if body is None:
-            self.focused_body_id = None
-            return
-        self.camera.focus(body.position)
+        if self.focused_body_id is not None:
+            body = self.world.get_body(self.focused_body_id)
+            if body is None:
+                self.focused_body_id = None
+                return
+            self.camera.focus(body.position)
+        elif self.focused_spring_id is not None:
+            spring = next((item for item in self.world.springs if item.id == self.focused_spring_id), None)
+            center = self._spring_center(spring) if spring is not None else None
+            if center is None:
+                self.focused_spring_id = None
+                return
+            self.camera.focus(center)
+
+    def _spring_center(self, spring: Spring | None) -> Vec3 | None:
+        if spring is None:
+            return None
+        a_position, _a_velocity = self.world.spring_endpoint_state(spring, "a")
+        b_position, _b_velocity = self.world.spring_endpoint_state(spring, "b")
+        return v_scale(v_add(a_position, b_position), 0.5)
 
     def set_environment(self, env: Environment) -> None:
         self.environment = env
@@ -208,6 +262,7 @@ class SandboxGLWidget(QOpenGLWidget):
         self._sky_prog = ShaderProgram(SKY_VERT, SKY_FRAG, "sky")
         self._simple_prog = ShaderProgram(SIMPLE_VERT, SIMPLE_FRAG, "simple")
         self._cyl_vao = self._make_vao(build_unit_cylinder())
+        self._spring_vao = self._make_vao(build_helical_spring())
         self._disc_vao = self._make_vao(build_disc())
         self._ring_vao = self._make_vao(build_ring())
         self._sky_vao = self._make_vao(build_sphere(180.0))
@@ -362,6 +417,26 @@ class SandboxGLWidget(QOpenGLWidget):
         )
         self._draw_vao(self._cyl_vao, model, color, view, proj, emissive=emissive)
 
+    def _draw_spring(self, p1: Vec3, p2: Vec3, coil_radius: float, view, proj,
+                     color=(0.72, 0.76, 0.82), emissive: float = 0.01,
+                     opacity: float = 1.0) -> None:
+        delta = v_sub(p2, p1)
+        length = v_len(delta)
+        if length < 1e-9:
+            return
+        axis = v_scale(delta, 1.0 / length)
+        helper = (0.0, 1.0, 0.0) if abs(axis[1]) < 0.9 else (1.0, 0.0, 0.0)
+        x_axis = v_norm(v_cross(helper, axis))
+        z_axis = v_cross(x_axis, axis)
+        model = mat4_from_basis(
+            v_scale(v_add(p1, p2), 0.5),
+            v_scale(x_axis, coil_radius),
+            delta,
+            v_scale(z_axis, coil_radius),
+        )
+        self._draw_vao(self._spring_vao, model, color, view, proj,
+                       emissive=emissive, opacity=opacity)
+
     def paintGL(self) -> None:  # noqa: N802 (Qt naming)
         if not self._gl_ready or self._lit is None:
             return
@@ -464,10 +539,23 @@ class SandboxGLWidget(QOpenGLWidget):
         for spring in self.world.springs:
             if not spring.enabled:
                 continue
-            a = by_id.get(spring.a_id)
-            b = by_id.get(spring.b_id)
-            if a is not None and b is not None:
-                self._draw_segment(a.position, b.position, 0.035, (0.30, 0.80, 1.0), view, proj)
+            a_position, _a_velocity = self.world.spring_endpoint_state(spring, "a")
+            b_position, _b_velocity = self.world.spring_endpoint_state(spring, "b")
+            connected_radii = [by_id[body_id].shape.bounding_radius() for body_id in (spring.a_id, spring.b_id)
+                               if body_id is not None and body_id in by_id]
+            coil_radius = min(connected_radii) * 0.5 if connected_radii else SPRING_COIL_RADIUS
+            selected = spring.id == self.selected_spring_id
+            hovered = spring.id == self._hover_spring_id
+            color = (0.36, 0.72, 1.0) if selected else ((0.86, 0.91, 1.0) if hovered else (0.72, 0.76, 0.82))
+            self._draw_spring(a_position, b_position, coil_radius, view, proj, color=color,
+                              emissive=0.18 if selected else (0.08 if hovered else 0.01))
+            endpoint_mesh = self._shape_vao(Shape.sphere(SPRING_END_RADIUS))
+            for endpoint, point, body_id in (("a", a_position, spring.a_id), ("b", b_position, spring.b_id)):
+                is_selected_endpoint = self.selected_spring_endpoint == (spring.id, endpoint)
+                end_color = (1.0, 0.80, 0.32) if is_selected_endpoint else (
+                    (0.42, 0.83, 1.0) if body_id is not None else (0.94, 0.62, 0.28))
+                self._draw_vao(endpoint_mesh, mat4_model(point, IDENTITY_Q), end_color, view, proj,
+                               emissive=0.22 if is_selected_endpoint else 0.05)
 
         # selection ring + axes
         selected = by_id.get(self.selected_id) if self.selected_id is not None else None
@@ -487,7 +575,14 @@ class SandboxGLWidget(QOpenGLWidget):
                 self._draw_segment(surface, end, 0.022, col, view, proj, emissive=0.25)
 
         # placement ghost
-        if self.placing_kind is not None and self._hover_point is not None:
+        if self.placing_spring and self._hover_point is not None:
+            center_y = self._hover_point[1] + SPRING_COIL_RADIUS + SPRING_END_RADIUS * 0.35
+            half_length = SPRING_DEFAULT_LENGTH * 0.5
+            endpoint_a = (self._hover_point[0] - half_length, center_y, self._hover_point[2])
+            endpoint_b = (self._hover_point[0] + half_length, center_y, self._hover_point[2])
+            self._draw_spring(endpoint_a, endpoint_b, SPRING_COIL_RADIUS, view, proj,
+                              color=(0.35, 0.82, 1.0), emissive=0.24, opacity=0.55)
+        elif self.placing_kind is not None and self._hover_point is not None:
             shape = self.placing_shape or default_shape_for_kind(self.placing_kind)
             gy = self._hover_point[1] + self.placing_ground_offset + 0.02
             model = mat4_model((self._hover_point[0], gy, self._hover_point[2]), self.placing_quat)
@@ -542,6 +637,55 @@ class SandboxGLWidget(QOpenGLWidget):
         radius = body.shape.bounding_radius() * focal / depth
         return x, y, depth, radius
 
+    def _spring_coil_radius(self, spring: Spring) -> float:
+        radii = [body.shape.bounding_radius() for body_id in (spring.a_id, spring.b_id)
+                 if body_id is not None and (body := self.world.get_body(body_id)) is not None]
+        return min(radii) * 0.5 if radii else SPRING_COIL_RADIUS
+
+    def _pick_spring_endpoint(self, pos: QPoint) -> tuple[Spring, str] | None:
+        best: tuple[float, float, Spring, str] | None = None
+        for spring in self.world.springs:
+            if not spring.enabled:
+                continue
+            for endpoint in ("a", "b"):
+                point, _velocity = self.world.spring_endpoint_state(spring, endpoint)
+                projected = self._project_point(point)
+                if projected is None:
+                    continue
+                x, y, depth = projected
+                distance = math.hypot(pos.x() - x, pos.y() - y)
+                if distance > 14.0:
+                    continue
+                candidate = (distance, depth, spring, endpoint)
+                if best is None or candidate[:2] < best[:2]:
+                    best = candidate
+        return (best[2], best[3]) if best is not None else None
+
+    def _pick_spring_at(self, pos: QPoint) -> Spring | None:
+        best: tuple[float, float, Spring] | None = None
+        for spring in self.world.springs:
+            if not spring.enabled:
+                continue
+            a, _a_velocity = self.world.spring_endpoint_state(spring, "a")
+            b, _b_velocity = self.world.spring_endpoint_state(spring, "b")
+            pa, pb = self._project_point(a), self._project_point(b)
+            if pa is None or pb is None:
+                continue
+            dx, dy = pb[0] - pa[0], pb[1] - pa[1]
+            length2 = dx * dx + dy * dy
+            t = clamp(((pos.x() - pa[0]) * dx + (pos.y() - pa[1]) * dy) / length2, 0.0, 1.0) \
+                if length2 > 1e-9 else 0.0
+            distance = math.hypot(pos.x() - (pa[0] + t * dx), pos.y() - (pa[1] + t * dy))
+            depth = pa[2] + t * (pb[2] - pa[2])
+            coil_px = self._spring_coil_radius(spring) * max(self.height(), 1) / (
+                    2.0 * math.tan(math.radians(self.camera.fov_deg) * 0.5) * depth)
+            if distance > clamp(coil_px + 9.0, 11.0, 30.0):
+                continue
+            candidate = (distance, depth, spring)
+            if best is None or candidate[:2] < best[:2]:
+                best = candidate
+        return best[2] if best is not None else None
+
     def _hover_body_at(self, pos: QPoint) -> RigidBody | None:
         hit = self._pick_at(pos)
         if hit is not None:
@@ -562,20 +706,38 @@ class SandboxGLWidget(QOpenGLWidget):
         return best[2] if best is not None else None
 
     def _update_hover_body(self) -> None:
-        if self._pointer_pos is None or self._drag_mode is not None or self.placing_kind is not None:
+        if (self._pointer_pos is None or self._drag_mode is not None
+                or self.placing_kind is not None or self.placing_spring):
             body_id = None
+            spring_id = None
         else:
-            body = self._hover_body_at(self._pointer_pos)
-            body_id = body.id if body is not None else None
+            direct_body = self._pick_at(self._pointer_pos)
+            endpoint_hit = self._pick_spring_endpoint(self._pointer_pos)
+            spring = endpoint_hit[0] if endpoint_hit is not None else self._pick_spring_at(self._pointer_pos)
+            if endpoint_hit is not None or (direct_body is None and spring is not None):
+                body_id = None
+                spring_id = spring.id
+            else:
+                body = direct_body or self._hover_body_at(self._pointer_pos)
+                body_id = body.id if body is not None else None
+                spring_id = None
         if body_id != self._hover_body_id:
             self._hover_body_id = body_id
+        if spring_id != self._hover_spring_id:
+            self._hover_spring_id = spring_id
 
     def _telemetry_body(self) -> RigidBody | None:
+        if self.selected_spring_id is not None:
+            return None
         if self.selected_id is not None:
             return self.world.get_body(self.selected_id)
         if self._hover_body_id is not None:
             return self.world.get_body(self._hover_body_id)
         return None
+
+    def _telemetry_spring(self) -> Spring | None:
+        spring_id = self.selected_spring_id if self.selected_spring_id is not None else self._hover_spring_id
+        return next((spring for spring in self.world.springs if spring.id == spring_id), None)
 
     @staticmethod
     def _force_color(name: str) -> QColor:
@@ -714,6 +876,7 @@ class SandboxGLWidget(QOpenGLWidget):
                 row_y += 18.0
         painter.restore()
 
+
     def resizeGL(self, w: int, h: int) -> None:  # noqa: N802 (Qt naming)
         glViewport(0, 0, w, h)
 
@@ -802,7 +965,7 @@ class SandboxGLWidget(QOpenGLWidget):
         t = -b - math.sqrt(disc)
         return t if t > 0 else None
 
-    def _pick_at(self, pos: QPoint) -> RigidBody | None:
+    def _pick_hit_at(self, pos: QPoint) -> tuple[RigidBody, Vec3] | None:
         origin, direction = self._ray(pos)
         best: RigidBody | None = None
         best_t = float("inf")
@@ -848,11 +1011,17 @@ class SandboxGLWidget(QOpenGLWidget):
             if t_hit is not None and t_hit < best_t:
                 best_t = t_hit
                 best = body
-        return best
+        if best is None:
+            return None
+        return best, v_add(origin, v_scale(direction, best_t))
+
+    def _pick_at(self, pos: QPoint) -> RigidBody | None:
+        hit = self._pick_hit_at(pos)
+        return hit[0] if hit is not None else None
 
     # ----------------------------------------------------------------- input
     def _update_placement_preview(self, pos: QPoint | None = None) -> None:
-        if self.placing_kind is None:
+        if self.placing_kind is None and not self.placing_spring:
             self._hover_point = None
             return
         pos = self._pointer_pos if pos is None else pos
@@ -868,7 +1037,7 @@ class SandboxGLWidget(QOpenGLWidget):
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
         elif self._drag_mode in ("orbit", "pan", "rotate"):
             self.setCursor(Qt.CursorShape.SizeAllCursor)
-        elif self.placing_kind is not None:
+        elif self.placing_kind is not None or self.placing_spring:
             self.setCursor(Qt.CursorShape.CrossCursor)
         else:
             self.setCursor(Qt.CursorShape.ArrowCursor)
@@ -888,11 +1057,32 @@ class SandboxGLWidget(QOpenGLWidget):
         self._drag_fired = False
         self._press_empty = False
         if event.button() == Qt.MouseButton.LeftButton:
+            if self.placing_spring and not self.pick_only:
+                point = self._ray_ground(pos)
+                if point is not None and self.on_place_spring is not None:
+                    self._hover_point = point
+                    self.on_place_spring((point[0], 0.0, point[2]))
+                event.accept()
+                return
             if self.placing_kind is not None and not self.pick_only:
                 point = self._ray_ground(pos)
                 if point is not None and self.on_place is not None:
                     self._hover_point = point
                     self.on_place((point[0], 0.0, point[2]))
+                event.accept()
+                return
+            endpoint_hit = self._pick_spring_endpoint(pos) if not self.pick_only else None
+            if endpoint_hit is not None:
+                spring, endpoint = endpoint_hit
+                self.selected_id = None
+                self._drag_body = None
+                self._drag_mode = None
+                self.selected_spring_id = spring.id
+                self.selected_spring_endpoint = (spring.id, endpoint)
+                if self.on_spring_endpoint_clicked is not None:
+                    self.on_spring_endpoint_clicked(spring.id, endpoint)
+                self._update_cursor()
+                self.update()
                 event.accept()
                 return
             # Clicking a gizmo arrow of the already-selected body starts an
@@ -912,20 +1102,43 @@ class SandboxGLWidget(QOpenGLWidget):
                         event.accept()
                         return
             try:
-                picked = self._pick_at(pos)
+                picked_hit = self._pick_hit_at(pos)
+                picked, hit_point = picked_hit if picked_hit is not None else (None, None)
             except Exception:
                 logger.exception("Picking failed")
                 picked = None
+                hit_point = None
             if self.pick_only:
                 if picked is not None and self.on_selected is not None:
-                    self.on_selected(picked.id)
+                    self.on_selected(picked.id, hit_point)
                 event.accept()
                 return
+            if picked is None:
+                spring = self._pick_spring_at(pos)
+                if spring is not None:
+                    self.selected_id = None
+                    self._drag_body = None
+                    self._drag_mode = None
+                    self.selected_spring_id = spring.id
+                    self.selected_spring_endpoint = None
+                    if self.on_spring_selected is not None:
+                        self.on_spring_selected(spring.id)
+                    self.update()
+                    event.accept()
+                    return
             if picked is not None:
+                consumed = self.on_selected(picked.id, hit_point) if self.on_selected is not None else False
+                if consumed:
+                    self.selected_id = None
+                    self._drag_body = None
+                    self._drag_mode = None
+                    self.update()
+                    event.accept()
+                    return
                 self.selected_id = picked.id
+                self.selected_spring_id = None
+                self.selected_spring_endpoint = None
                 self._drag_body = picked
-                if self.on_selected is not None:
-                    self.on_selected(picked.id)
                 if self.tool == "rotate":
                     self._drag_mode = "rotate"
                 elif self.tool == "scale":
@@ -963,7 +1176,7 @@ class SandboxGLWidget(QOpenGLWidget):
         dy = pos.y() - self._last_pos.y()
         self._last_pos = pos
 
-        if self.placing_kind is not None:
+        if self.placing_kind is not None or self.placing_spring:
             self._update_placement_preview(pos)
 
         if self._drag_mode == "orbit":
@@ -1047,8 +1260,10 @@ class SandboxGLWidget(QOpenGLWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             if self._press_empty and self._drag_mode == "orbit":
                 moved = abs(pos.x() - self._press_pos.x()) + abs(pos.y() - self._press_pos.y())
-                if moved < 4 and not self.pick_only and self.placing_kind is None:
+                if moved < 4 and not self.pick_only and self.placing_kind is None and not self.placing_spring:
                     self.selected_id = None
+                    self.selected_spring_id = None
+                    self.selected_spring_endpoint = None
                     if self.on_selected is not None:
                         self.on_selected(None)
             self._drag_mode = None
@@ -1064,7 +1279,8 @@ class SandboxGLWidget(QOpenGLWidget):
     def leaveEvent(self, event) -> None:  # noqa: N802
         self._pointer_pos = None
         self._hover_body_id = None
-        if self.placing_kind is not None:
+        self._hover_spring_id = None
+        if self.placing_kind is not None or self.placing_spring:
             self._hover_point = None
             self.update()
         super().leaveEvent(event)

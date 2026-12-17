@@ -43,6 +43,16 @@ QFrame#envCardFrame {
     border: 1px solid #2b3850;
     border-radius: 14px;
 }
+QFrame#springSettingsCard {
+    background-color: #151e2d;
+    border: 1px solid #2b3850;
+    border-radius: 12px;
+}
+QFrame#springTelemetryOverlay {
+    background-color: #151e2d;
+    border: 1px solid #43536b;
+    border-radius: 12px;
+}
 QFrame#dividerV, QFrame#dividerH {
     background: #2b3850;
     border: none;

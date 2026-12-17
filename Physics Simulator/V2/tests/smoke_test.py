@@ -18,6 +18,7 @@ from physics.materials import MATERIALS
 from physics.math3d import q_from_euler_yxz
 from physics.shapes import Shape
 from physics.world import PhysicsWorld, Spring, WorldSettings
+from render.meshes import build_helical_spring
 from scene_io import world_from_dict, world_to_dict
 
 FAILURES: list[str] = []
@@ -144,6 +145,108 @@ def test_spring() -> None:
     check("spring bob settles", speed < 0.35, f"speed={speed:.3f}")
 
 
+def test_spring_measurements() -> None:
+    a = make_body(Shape.sphere(0.5), (0.0, 0.0, 0.0))
+    b = make_body(Shape.sphere(0.5), (2.0, 0.0, 0.0))
+    a.velocity = (1.0, 0.0, 0.0)
+    b.velocity = (3.0, 3.0, 0.0)
+    spring = Spring(a.id, b.id, rest_length=1.5, stiffness=100.0, damping=2.0)
+
+    extension, tension, force_on_b = spring.measure(a, b)
+    check("spring telemetry extension", abs(extension - 0.5) < 1e-9, f"extension={extension:.3f}")
+    check("spring telemetry elastic tension", abs(tension - 50.0) < 1e-9, f"tension={tension:.1f}")
+    check("spring telemetry force includes damping", force_on_b == (-54.0, 0.0, 0.0), f"force_on_b={force_on_b}")
+
+    spring.rest_length = 2.5
+    extension, tension, force_on_b = spring.measure(a, b)
+    check("compressed spring telemetry is signed", abs(extension + 0.5) < 1e-9 and abs(tension + 50.0) < 1e-9,
+          f"extension={extension:.3f} tension={tension:.1f}")
+    check("compressed spring pushes endpoint B", force_on_b == (46.0, 0.0, 0.0), f"force_on_b={force_on_b}")
+
+
+def test_spring_endpoint_lifecycle() -> None:
+    w = PhysicsWorld(prefer_fast=False)
+    w.settings.gravity = (0.0, 0.0, 0.0)
+    w.settings.medium_density = 0.0
+    body = w.add_body(make_body(Shape.sphere(0.5), (2.0, 1.0, 0.0)))
+    spring = w.add_spring(Spring(
+        None, None, 2.0, stiffness=100.0, damping=0.0,
+        a_position=(0.0, 1.0, 0.0), b_position=(2.0, 1.0, 0.0)))
+
+    check("placed spring keeps free endpoints", spring.id > 0
+          and w.spring_endpoint_state(spring, "a")[0] == (0.0, 1.0, 0.0)
+          and w.spring_endpoint_state(spring, "b")[0] == (2.0, 1.0, 0.0))
+    w.connect_spring_endpoint(spring, "b", body, (2.5, 1.0, 0.0))
+    body.position = (3.0, 1.0, 0.0)
+    attached = w.spring_endpoint_state(spring, "b")[0]
+    check("attached spring endpoint follows body-local anchor", attached == (3.5, 1.0, 0.0),
+          f"endpoint={attached}")
+
+    body.position = (2.0, 1.0, 0.0)
+    spring.rest_length = 1.0
+    w.step_frame(1.0 / 60.0)
+    check("one-ended spring applies force to connected body", body.velocity[0] < 0.0,
+          f"velocity={body.velocity}")
+
+    w.disconnect_spring(spring)
+    disconnected_a = w.spring_endpoint_state(spring, "a")[0]
+    disconnected_b = w.spring_endpoint_state(spring, "b")[0]
+    check("disconnect releases both endpoints in place", spring.a_id is None and spring.b_id is None
+          and disconnected_a == (0.0, 1.0, 0.0) and disconnected_b[0] > 2.0,
+          f"a={disconnected_a} b={disconnected_b}")
+
+
+def test_spring_anchor_torque_and_body_removal() -> None:
+    w = PhysicsWorld(prefer_fast=False)
+    w.settings.gravity = (0.0, 0.0, 0.0)
+    w.settings.medium_density = 0.0
+    body = w.add_body(make_body(Shape.sphere(0.5), (0.0, 2.0, 0.0)))
+    spring = w.add_spring(Spring(
+        None, None, 1.0, stiffness=100.0, damping=0.0,
+        a_position=(2.0, 2.0, 1.0), b_position=(0.5, 2.0, 0.0)))
+    w.connect_spring_endpoint(spring, "b", body, (0.5, 2.0, 0.0))
+    w.step_frame(1.0 / 120.0)
+    check("off-center spring anchor applies torque", math.sqrt(sum(v * v for v in body.angular_velocity)) > 1e-6,
+          f"angular_velocity={body.angular_velocity}")
+
+    endpoint_before_delete = w.spring_endpoint_state(spring, "b")[0]
+    w.remove_body(body)
+    endpoint_after_delete = w.spring_endpoint_state(spring, "b")[0]
+    check("deleting a body leaves a spring with a free endpoint", spring in w.springs and spring.b_id is None
+          and endpoint_after_delete == endpoint_before_delete,
+          f"connected={spring.b_id} endpoint={endpoint_after_delete}")
+
+
+def test_helical_spring_mesh() -> None:
+    mesh = build_helical_spring()
+    vertex_count = len(mesh.positions) // 3
+    tube_segments = 8
+    ring_count = vertex_count // tube_segments
+
+    def ring_radius(ring: int) -> float:
+        start = ring * tube_segments * 3
+        points = [mesh.positions[start + i * 3:start + i * 3 + 3] for i in range(tube_segments)]
+        center_x = sum(point[0] for point in points) / tube_segments
+        center_z = sum(point[2] for point in points) / tube_segments
+        return math.hypot(center_x, center_z)
+
+    normal_lengths = [math.sqrt(sum(mesh.normals[i + j] ** 2 for j in range(3)))
+                      for i in range(0, len(mesh.normals), 3)]
+    check("helical spring mesh has tube geometry", vertex_count > 1000 and len(mesh.indices) > 5000,
+          f"vertices={vertex_count} indices={len(mesh.indices)}")
+    check("helical spring ends retain their coil radius",
+          ring_count > 2 and ring_radius(0) > 0.9 and ring_radius(ring_count - 1) > 0.9,
+          f"start={ring_radius(0):.3f} end={ring_radius(ring_count - 1):.3f}")
+    first_ring_y = [mesh.positions[i * 3 + 1] for i in range(tube_segments)]
+    check("helical spring wire is not stretched into adjacent turns",
+          max(first_ring_y) - min(first_ring_y) < 0.05,
+          f"axial_wire_diameter={max(first_ring_y) - min(first_ring_y):.3f}")
+    check("helical spring mesh indices are valid",
+          bool(mesh.indices) and min(mesh.indices) >= 0 and max(mesh.indices) < vertex_count)
+    check("helical spring mesh normals are unit length",
+          all(math.isfinite(n) and abs(n - 1.0) < 1e-6 for n in normal_lengths))
+
+
 def test_motion_telemetry() -> None:
     for label, prefer_fast in (("python", False), ("fast", True)):
         w = PhysicsWorld(prefer_fast=prefer_fast)
@@ -176,11 +279,19 @@ def test_save_load_roundtrip() -> None:
     a = w.add_body(make_body(Shape.sphere(0.5), (1, 2, 3), material="Steel"))
     b = w.add_body(make_body(Shape.box(), (-2, 1, 0), material="Wood", static=True))
     w.add_spring(Spring(a.id, b.id, 2.5, 4000.0, 20.0))
+    w.add_spring(Spring(None, None, 1.5, a_position=(3.0, 0.4, 1.0), b_position=(4.5, 0.4, 1.0)))
+    w.connect_spring_endpoint(w.springs[0], "b", b, (-1.5, 1.0, 0.0))
     data = world_to_dict(w)
     w2 = world_from_dict(data)
     check("roundtrip body count", len(w2.bodies) == 2, f"n={len(w2.bodies)}")
-    check("roundtrip springs rewired", len(w2.springs) == 1 and w2.get_body(w2.springs[0].a_id) is not None,
+    check("roundtrip attached spring anchors", len(w2.springs) == 2
+          and w2.get_body(w2.springs[0].a_id) is not None
+          and w2.get_body(w2.springs[0].b_id) is not None
+          and w2.spring_endpoint_state(w2.springs[0], "b")[0] == (-1.5, 1.0, 0.0),
           f"springs={len(w2.springs)}")
+    check("roundtrip free spring placement", w2.springs[1].a_id is None and w2.springs[1].b_id is None
+          and w2.spring_endpoint_state(w2.springs[1], "a")[0] == (3.0, 0.4, 1.0),
+          f"endpoints={w2.spring_endpoint_state(w2.springs[1], 'a')[0]}")
     check("roundtrip positions", w2.bodies[0].position == a.position, f"{w2.bodies[0].position}")
     check("roundtrip mass preserved", abs(w2.bodies[0].mass - a.mass) < 1e-6,
           f"{w2.bodies[0].mass:.1f} vs {a.mass:.1f}")
@@ -240,6 +351,10 @@ def main() -> int:
     test_moon_gravity()
     test_buoyancy_reef()
     test_spring()
+    test_spring_measurements()
+    test_spring_endpoint_lifecycle()
+    test_spring_anchor_torque_and_body_removal()
+    test_helical_spring_mesh()
     test_motion_telemetry()
     test_save_load_roundtrip()
     test_fast_matches_python()

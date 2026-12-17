@@ -11,7 +11,7 @@ from __future__ import annotations
 from physics.body import RigidBody
 from physics.world import PhysicsWorld, Spring, WorldSettings
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def world_to_dict(world: PhysicsWorld) -> dict:
@@ -43,9 +43,20 @@ def world_from_dict(data: dict) -> PhysicsWorld:
             spring = Spring.from_dict(s_entry)
         except (KeyError, TypeError, ValueError):
             continue
-        spring.a_id = id_map.get(spring.a_id, spring.a_id)
-        spring.b_id = id_map.get(spring.b_id, spring.b_id)
-        if world.get_body(spring.a_id) is None or world.get_body(spring.b_id) is None:
+        valid = True
+        for endpoint in ("a", "b"):
+            old_id = getattr(spring, f"{endpoint}_id")
+            if old_id is None:
+                continue
+            mapped_id = id_map.get(old_id)
+            if mapped_id is not None:
+                setattr(spring, f"{endpoint}_id", mapped_id)
+            elif f"{endpoint}_position" in s_entry:
+                setattr(spring, f"{endpoint}_id", None)
+                setattr(spring, f"{endpoint}_local", (0.0, 0.0, 0.0))
+            else:
+                valid = False
+        if not valid:
             continue
         world.add_spring(spring)
     return world

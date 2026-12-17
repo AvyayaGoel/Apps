@@ -91,6 +91,67 @@ def _unit_cylinder_mesh() -> Mesh:
     return _lathe(profile, 20)
 
 
+def build_helical_spring(turns: float = 8.0, wire_radius: float = 0.14,
+                         steps_per_turn: int = 24, tube_segments: int = 8,
+                         axial_wire_scale: float = 0.1) -> Mesh:
+    """Build a tubular helix with wire compressed for the renderer's axial stretch."""
+    turns = max(1.0, float(turns))
+    steps = max(8, int(turns * max(8, steps_per_turn)))
+    sides = max(6, int(tube_segments))
+    axial_wire_scale = max(1e-4, float(axial_wire_scale))
+    centers: list[tuple[float, float, float]] = []
+    angles: list[float] = []
+    for i in range(steps + 1):
+        t = i / steps
+        angle = 2.0 * math.pi * turns * t
+        centers.append((math.cos(angle), t - 0.5, math.sin(angle)))
+        angles.append(angle)
+
+    positions: list[float] = []
+    normals: list[float] = []
+    indices: list[int] = []
+    for i, center in enumerate(centers):
+        before = centers[max(0, i - 1)]
+        after = centers[min(steps, i + 1)]
+        tangent = tuple(after[j] - before[j] for j in range(3))
+        tangent_len = math.sqrt(sum(v * v for v in tangent)) or 1.0
+        tangent = tuple(v / tangent_len for v in tangent)
+
+        angle = angles[i]
+        radial = (math.cos(angle), 0.0, math.sin(angle))
+        projection = sum(radial[j] * tangent[j] for j in range(3))
+        normal = tuple(radial[j] - projection * tangent[j] for j in range(3))
+        normal_len = math.sqrt(sum(v * v for v in normal)) or 1.0
+        normal = tuple(v / normal_len for v in normal)
+        binormal = (
+            normal[1] * tangent[2] - normal[2] * tangent[1],
+            normal[2] * tangent[0] - normal[0] * tangent[2],
+            normal[0] * tangent[1] - normal[1] * tangent[0],
+        )
+
+        for side in range(sides):
+            phi = 2.0 * math.pi * side / sides
+            c, s = math.cos(phi), math.sin(phi)
+            outward = tuple(c * normal[j] + s * binormal[j] for j in range(3))
+            positions.extend((
+                center[0] + wire_radius * outward[0],
+                center[1] + wire_radius * axial_wire_scale * outward[1],
+                center[2] + wire_radius * outward[2],
+            ))
+            local_normal = (outward[0], outward[1] / axial_wire_scale, outward[2])
+            normal_len = math.sqrt(sum(v * v for v in local_normal)) or 1.0
+            normals.extend(v / normal_len for v in local_normal)
+
+    for i in range(steps):
+        for side in range(sides):
+            a = i * sides + side
+            b = i * sides + (side + 1) % sides
+            c = (i + 1) * sides + side
+            d = (i + 1) * sides + (side + 1) % sides
+            indices.extend((a, c, b, b, c, d))
+    return Mesh(tuple(positions), tuple(normals), tuple(indices))
+
+
 def _box_mesh(hx: float, hy: float, hz: float) -> Mesh:
     faces = [
         ((1, 0, 0), [(hx, -hy, -hz), (hx, hy, -hz), (hx, hy, hz), (hx, -hy, hz)]),

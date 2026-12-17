@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 def main() -> int:
     from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
     from PyQt6.QtGui import QMouseEvent, QSurfaceFormat
+    from PyQt6.QtTest import QTest
     from PyQt6.QtWidgets import QApplication
 
     fmt = QSurfaceFormat()
@@ -63,6 +64,13 @@ def main() -> int:
     def go() -> None:
         try:
             app.processEvents()
+            focus_pos = w.focus_btn.mapTo(w.canvas.view_pill, QPoint(0, 0))
+            exit_focus_pos = w.exit_focus_btn.mapTo(w.canvas.view_pill, QPoint(0, 0))
+            focus_below = exit_focus_pos.y() >= focus_pos.y() + w.focus_btn.height()
+            print(f"[{'PASS' if focus_below else 'FAIL'}] Exit Focus is directly below Focus")
+            if not focus_below:
+                failures.append("exit focus placement")
+
             sphere = next(b for b in w.world.bodies if b.shape.kind == "sphere")
             pos = project(sphere)
             picked = w.gl._pick_at(pos)
@@ -77,7 +85,97 @@ def main() -> int:
             print(f"[{'PASS' if ok_sel else 'FAIL'}] click selects body + opens inspector (selected={w.selected_id})")
             if not ok_sel:
                 failures.append("select")
+            inspector_clear = w.inspector_frame.y() >= (
+                    w.canvas.view_pill.y() + w.canvas.view_pill.height())
+            print(f"[{'PASS' if inspector_clear else 'FAIL'}] inspector starts below the view controls")
+            if not inspector_clear:
+                failures.append("inspector view-control overlap")
             QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonRelease, pos, Qt.MouseButton.NoButton))
+
+            place_pos = (4.0, 0.0, 2.5)
+            w._set_spring_placing(True)
+            spring_placing = w.placing_spring and w.gl.placing_spring and w.place_spring_btn.isChecked()
+            if not spring_placing:
+                failures.append("spring placement mode")
+            w._place_spring_at(place_pos)
+            spring = w.world.springs[-1]
+            free_ends = spring.a_id is None and spring.b_id is None
+            print(f"[{'PASS' if spring_placing and free_ends else 'FAIL'}] place spring first with two free endpoints")
+            if not free_ends:
+                failures.append("free spring placement")
+
+            w._open_panel("scene")
+            app.processEvents()
+            spring_card = w._spring_list_layout.itemAt(w.world.springs.index(spring)).widget()
+            settings_only = spring_card.objectName() == "springSettingsCard" and not hasattr(
+                w, "_spring_telemetry_labels")
+            print(f"[{'PASS' if settings_only else 'FAIL'}] spring list contains settings, not hover telemetry")
+            if not settings_only:
+                failures.append("spring settings card")
+
+            spring_mid = tuple((spring.a_position[i] + spring.b_position[i]) * 0.5 for i in range(3))
+            spring_pos = project_point(spring_mid)
+            picked_spring = w.gl._pick_spring_at(spring_pos) is spring
+            w._select_plain(None)
+            w.gl._pointer_pos = spring_pos
+            w.gl._update_hover_body()
+            hover_telemetry = w.gl._telemetry_spring() is spring
+            print(
+                f"[{'PASS' if picked_spring and hover_telemetry else 'FAIL'}] spring coil is selectable and hoverable")
+            if not (picked_spring and hover_telemetry):
+                failures.append("spring hover and selection")
+            QTest.qWait(150)
+            overlay_visible = (w.spring_telemetry_frame.isVisible()
+                               and w.spring_telemetry_title.text() == f"Spring #{spring.id}"
+                               and "Free end" in w.spring_telemetry_endpoints.text())
+            print(f"[{'PASS' if overlay_visible else 'FAIL'}] hover telemetry is a visible overlay card")
+            if not overlay_visible:
+                failures.append("spring hover telemetry overlay")
+
+            QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonPress, spring_pos))
+            QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonRelease, spring_pos, Qt.MouseButton.NoButton))
+            selected_spring = w.selected_spring_id == spring.id
+            print(f"[{'PASS' if selected_spring else 'FAIL'}] click selects spring")
+            if not selected_spring:
+                failures.append("spring selection")
+
+            endpoint_pos = project_point(spring.a_position)
+            QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonPress, endpoint_pos))
+            endpoint_pending = w._pending_spring_endpoint == (spring.id, "a")
+            QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonRelease, endpoint_pos, Qt.MouseButton.NoButton))
+            body_pos = project(sphere)
+            QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonPress, body_pos))
+            attached = spring.a_id == sphere.id and w._pending_spring_endpoint is None
+            QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonRelease, body_pos, Qt.MouseButton.NoButton))
+            print(f"[{'PASS' if endpoint_pending and attached else 'FAIL'}] click an endpoint, then a body to attach")
+            if not (endpoint_pending and attached):
+                failures.append("spring endpoint attachment")
+
+            w._focus_camera()
+            sphere_start = sphere.position
+            sphere.position = (sphere_start[0] + 0.8, sphere_start[1] + 0.25, sphere_start[2])
+            w.gl._tick()
+            expected_mid = w.gl._spring_center(spring)
+            spring_focus_follows = (w.gl.focused_spring_id == spring.id
+                                    and w.gl.camera.goal_target == expected_mid)
+            sphere.position = sphere_start
+            w.gl._tick()
+            print(f"[{'PASS' if spring_focus_follows else 'FAIL'}] focus follows a connected spring")
+            if not spring_focus_follows:
+                failures.append("spring focus")
+
+            attached_pos, _velocity = w.world.spring_endpoint_state(spring, "a")
+            disconnect_pos = project_point(attached_pos)
+            QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonPress, disconnect_pos))
+            disconnected = spring.a_id is None and spring.b_id is None
+            QApplication.sendEvent(w.gl, ev(QEvent.Type.MouseButtonRelease, disconnect_pos, Qt.MouseButton.NoButton))
+            print(f"[{'PASS' if disconnected else 'FAIL'}] clicking either attached end disconnects both")
+            if not disconnected:
+                failures.append("spring disconnect")
+
+            w.world.remove_spring(spring)
+            w._refresh_spring_list()
+            w._open_panel(None)
 
             projected = w.gl._projected_body(sphere)
             if projected is None:
@@ -121,6 +219,16 @@ def main() -> int:
                 f"[{'PASS' if follows_body and keeps_orbit else 'FAIL'}] focused camera tracks body without resetting orbit")
             if not (follows_body and keeps_orbit):
                 failures.append("focus follow")
+            sphere.position = focus_start
+            w.gl._tick()
+            target_before_exit = w.gl.camera.goal_target
+            w.exit_focus_btn.click()
+            sphere.position = (focus_start[0] + 1.0, focus_start[1], focus_start[2])
+            w.gl._tick()
+            exited_focus = w.gl.focused_body_id is None and w.gl.camera.goal_target == target_before_exit
+            print(f"[{'PASS' if exited_focus else 'FAIL'}] Exit Focus stops following the body")
+            if not exited_focus:
+                failures.append("exit focus behavior")
             sphere.position = focus_start
 
             w.gl.camera.focus((0.0, 1.0, 0.0), 16.0)
@@ -194,8 +302,6 @@ def main() -> int:
 
             # Cancel paths: Escape (even with a spinbox focused), the
             # Backquote shortcut, and the UI Cancel button.
-            from PyQt6.QtTest import QTest
-
             w._select_plain(sphere.id)
             app.processEvents()
             w._set_placing("sphere")

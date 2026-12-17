@@ -42,6 +42,9 @@ from physics.math3d import Vec3, clamp, v_add, v_cross, v_dot, v_len, v_norm, v_
 from physics.shapes import Shape
 
 FIXED_DT = 1.0 / 120.0
+SPRING_DEFAULT_LENGTH = 2.4
+SPRING_COIL_RADIUS = 0.30
+SPRING_END_RADIUS = 0.10
 SLOP = 0.004  # penetration allowed before position correction kicks in
 BAUMGARTE = 0.22  # fraction of excess penetration corrected per substep
 MAX_BIAS_SPEED = 4.0  # m/s, caps Baumgarte/restitution target velocity
@@ -93,13 +96,37 @@ class WorldSettings:
 
 @dataclass(slots=True)
 class Spring:
-    a_id: int
-    b_id: int
+    a_id: int | None
+    b_id: int | None
     rest_length: float
     stiffness: float = 30.0  # N/m (times inv-mass gives accel)
     damping: float = 0.8
     enabled: bool = True
     id: int = 0
+    a_position: Vec3 = (0.0, 0.0, 0.0)
+    b_position: Vec3 = (0.0, 0.0, 0.0)
+    a_local: Vec3 = (0.0, 0.0, 0.0)
+    b_local: Vec3 = (0.0, 0.0, 0.0)
+
+    def measure(self, a: RigidBody, b: RigidBody) -> tuple[float, float, Vec3]:
+        """Return extension, signed elastic tension, and net force on endpoint B."""
+        return self.measure_points(a.position, a.velocity, b.position, b.velocity)
+
+    def measure_points(self, a_position: Vec3, a_velocity: Vec3,
+                       b_position: Vec3, b_velocity: Vec3) -> tuple[float, float, Vec3]:
+        delta = v_sub(b_position, a_position)
+        distance = v_len(delta)
+        extension = distance - self.rest_length
+        tension = self.stiffness * extension
+        if not self.enabled:
+            return extension, 0.0, (0.0, 0.0, 0.0)
+        if distance < 1e-9:
+            return extension, tension, (0.0, 0.0, 0.0)
+        direction = v_scale(delta, 1.0 / distance)
+        relative_speed = v_dot(v_sub(b_velocity, a_velocity), direction)
+        force_magnitude = tension + self.damping * relative_speed
+        force_on_b = v_scale(direction, -force_magnitude)
+        return extension, tension, force_on_b
 
     def to_dict(self) -> dict:
         return {
@@ -107,16 +134,23 @@ class Spring:
             "rest_length": self.rest_length,
             "stiffness": self.stiffness, "damping": self.damping,
             "enabled": self.enabled,
+            "a_position": list(self.a_position), "b_position": list(self.b_position),
+            "a_local": list(self.a_local), "b_local": list(self.b_local),
         }
 
     @classmethod
     def from_dict(cls, d: dict) -> "Spring":
         return cls(
-            a_id=int(d["a_id"]), b_id=int(d["b_id"]),
+            a_id=int(d["a_id"]) if d.get("a_id") is not None else None,
+            b_id=int(d["b_id"]) if d.get("b_id") is not None else None,
             rest_length=float(d.get("rest_length", 1.0)),
             stiffness=float(d.get("stiffness", 30.0)),
             damping=float(d.get("damping", 0.8)),
             enabled=bool(d.get("enabled", True)),
+            a_position=tuple(float(v) for v in d.get("a_position", (0.0, 0.0, 0.0))),
+            b_position=tuple(float(v) for v in d.get("b_position", (0.0, 0.0, 0.0))),
+            a_local=tuple(float(v) for v in d.get("a_local", (0.0, 0.0, 0.0))),
+            b_local=tuple(float(v) for v in d.get("b_local", (0.0, 0.0, 0.0))),
         )
 
 
@@ -195,9 +229,15 @@ class PhysicsWorld:
         return None
 
     def remove_body(self, body: RigidBody) -> None:
+        for spring in self.springs:
+            for endpoint in ("a", "b"):
+                if getattr(spring, f"{endpoint}_id") == body.id:
+                    position, _velocity = self.spring_endpoint_state(spring, endpoint)
+                    setattr(spring, f"{endpoint}_position", position)
+                    setattr(spring, f"{endpoint}_id", None)
+                    setattr(spring, f"{endpoint}_local", (0.0, 0.0, 0.0))
         if body in self.bodies:
             self.bodies.remove(body)
-        self.springs = [s for s in self.springs if s.a_id != body.id and s.b_id != body.id]
         # a sleeping body may have been resting on the removed one
         self.wake_all()
 
@@ -209,14 +249,52 @@ class PhysicsWorld:
     def add_spring(self, spring: Spring) -> Spring:
         spring.id = self._next_spring_id
         self._next_spring_id += 1
+        for endpoint in ("a", "b"):
+            body_id = getattr(spring, f"{endpoint}_id")
+            body = self.get_body(body_id) if body_id is not None else None
+            if body is None:
+                setattr(spring, f"{endpoint}_id", None)
+                setattr(spring, f"{endpoint}_local", (0.0, 0.0, 0.0))
+            else:
+                position = body.local_to_world(getattr(spring, f"{endpoint}_local"))
+                setattr(spring, f"{endpoint}_position", position)
         self.springs.append(spring)
-        a = self.get_body(spring.a_id)
-        b = self.get_body(spring.b_id)
-        if a is not None:
-            a.wake()
-        if b is not None:
-            b.wake()
+        for body_id in (spring.a_id, spring.b_id):
+            body = self.get_body(body_id) if body_id is not None else None
+            if body is not None:
+                body.wake()
         return spring
+
+    def spring_endpoint_state(self, spring: Spring, endpoint: str) -> tuple[Vec3, Vec3]:
+        if endpoint not in ("a", "b"):
+            raise ValueError(f"Unknown spring endpoint: {endpoint}")
+        body_id = getattr(spring, f"{endpoint}_id")
+        body = self.get_body(body_id) if body_id is not None else None
+        if body is None:
+            return getattr(spring, f"{endpoint}_position"), (0.0, 0.0, 0.0)
+        point = body.local_to_world(getattr(spring, f"{endpoint}_local"))
+        return point, body.velocity_at_point(point)
+
+    def connect_spring_endpoint(self, spring: Spring, endpoint: str,
+                                body: RigidBody, position: Vec3) -> None:
+        if spring not in self.springs or body not in self.bodies:
+            return
+        if endpoint not in ("a", "b"):
+            raise ValueError(f"Unknown spring endpoint: {endpoint}")
+        setattr(spring, f"{endpoint}_id", body.id)
+        setattr(spring, f"{endpoint}_position", position)
+        setattr(spring, f"{endpoint}_local", body.world_to_local(position))
+        body.wake()
+
+    def disconnect_spring(self, spring: Spring) -> None:
+        if spring not in self.springs:
+            return
+        for endpoint in ("a", "b"):
+            position, _velocity = self.spring_endpoint_state(spring, endpoint)
+            setattr(spring, f"{endpoint}_position", position)
+            setattr(spring, f"{endpoint}_id", None)
+            setattr(spring, f"{endpoint}_local", (0.0, 0.0, 0.0))
+        self.wake_all()
 
     def remove_spring(self, spring: Spring) -> None:
         if spring in self.springs:
@@ -446,30 +524,33 @@ class PhysicsWorld:
                 break
 
     # ------------------------------------------------------------------- step
-    def _spring_accelerations(self, by_id: dict[int, RigidBody]) -> dict[int, Vec3]:
+    def _spring_loads(self, by_id: dict[int, RigidBody]) -> tuple[dict[int, Vec3], dict[int, Vec3]]:
         spring_accel: dict[int, Vec3] = {}
+        spring_torque: dict[int, Vec3] = {}
         for spring in self.springs:
             if not spring.enabled:
                 continue
-            a = by_id.get(spring.a_id)
-            b = by_id.get(spring.b_id)
-            if a is None or b is None:
-                continue
-            delta = v_sub(b.position, a.position)
-            dist = v_len(delta)
-            if dist < 1e-9:
-                continue
-            direction = v_scale(delta, 1.0 / dist)
-            rel_v = v_dot(v_sub(b.velocity, a.velocity), direction)
-            force_mag = spring.stiffness * (dist - spring.rest_length) + spring.damping * rel_v
-            force = v_scale(direction, force_mag)
-            if not a.is_static:
-                spring_accel[a.id] = v_add(spring_accel.get(a.id, (0.0, 0.0, 0.0)),
-                                           v_scale(force, a.inv_mass))
-            if not b.is_static:
-                spring_accel[b.id] = v_add(spring_accel.get(b.id, (0.0, 0.0, 0.0)),
-                                           v_scale(force, -b.inv_mass))
-        return spring_accel
+            a_position, a_velocity = self.spring_endpoint_state(spring, "a")
+            b_position, b_velocity = self.spring_endpoint_state(spring, "b")
+            _extension, _tension, force_on_b = spring.measure_points(
+                a_position, a_velocity, b_position, b_velocity)
+            for endpoint, point, force in (
+                    ("a", a_position, v_scale(force_on_b, -1.0)),
+                    ("b", b_position, force_on_b)):
+                body_id = getattr(spring, f"{endpoint}_id")
+                body = by_id.get(body_id) if body_id is not None else None
+                if body is None or body.is_static:
+                    continue
+                if body.is_asleep and v_len(force) > 1e-8:
+                    body.wake()
+                spring_accel[body.id] = v_add(
+                    spring_accel.get(body.id, (0.0, 0.0, 0.0)), v_scale(force, body.inv_mass))
+                torque = v_cross(v_sub(point, body.position), force)
+                spring_torque[body.id] = v_add(spring_torque.get(body.id, (0.0, 0.0, 0.0)), torque)
+        return spring_accel, spring_torque
+
+    def _spring_accelerations(self, by_id: dict[int, RigidBody]) -> dict[int, Vec3]:
+        return self._spring_loads(by_id)[0]
 
     def _force_components(self, body: RigidBody, spring_accel: Vec3) -> list[tuple[str, Vec3]]:
         cfg = self.settings
@@ -583,6 +664,10 @@ class PhysicsWorld:
     def step_frame(self, real_dt: float) -> None:
         """Advance by real_dt seconds (time-scaled), in fixed substeps."""
         if self._use_fast:
+            if any(s.a_id is None or s.b_id is None
+                   or v_len(s.a_local) > 1e-9 or v_len(s.b_local) > 1e-9 for s in self.springs):
+                self._use_fast = False
+        if self._use_fast:
             try:
                 self._step_frame_fast(real_dt)
                 return
@@ -612,7 +697,7 @@ class PhysicsWorld:
         by_id = {b.id: b for b in self.bodies}
 
         # 1. forces -> velocity
-        spring_accel = self._spring_accelerations(by_id)
+        spring_accel, spring_torque = self._spring_loads(by_id)
         for body in self.bodies:
             if body.is_static or body.is_asleep:
                 continue
@@ -633,6 +718,10 @@ class PhysicsWorld:
                     accel = v_add(accel, v_scale(rel, -k * speed))
             accel = v_add(accel, spring_accel.get(body.id, (0.0, 0.0, 0.0)))
             body.apply_acceleration(accel, dt, cfg.angular_drag)
+            torque = spring_torque.get(body.id)
+            if torque is not None:
+                body.angular_velocity = v_add(
+                    body.angular_velocity, v_scale(body.inv_inertia_apply(torque), dt))
 
         # 2. positions
         for body in self.bodies:
