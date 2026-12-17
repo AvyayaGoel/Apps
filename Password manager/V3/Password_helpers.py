@@ -634,7 +634,7 @@ def _update_single_label(label, check):
     """Update a single validation label based on check result"""
     # Get the original text without emoji prefix
     current_text = label.text()
-    if current_text.startswith('❌ ') or current_text.startswith('✅ '):
+    if current_text.startswith(('❌ ', '✅ ')):
         criteria_text = current_text[2:]
     else:
         criteria_text = current_text

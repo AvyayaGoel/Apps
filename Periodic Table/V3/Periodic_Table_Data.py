@@ -28,6 +28,16 @@ NUCLEAR_REACTORS = "Nuclear reactors"
 STEEL_PRODUCTION = "Steel production"
 WILLAIM_RAMSEY_AND_1 = "William Ramsay, Morris Travers"
 HUMPHRY_DAVY = "Humphry Davy"
+JONS_JACOB_ = "Jöns Jacob Berzelius"
+SOLAR_CELLS = "Solar cells"
+ANCEINT_CIVILIZATION = "Ancient civilizations"
+NEUTRON_SOURCES = "Neutron sources"
+SCIENTIFIC_RESEARCH = "Scientific research"
+MEDICAL_IMPLANTS = "Medical implants"
+STAINLESS_STEEL = "Stainless steel"
+ATOMIC_CLOCKS = "Atomic clocks"
+GESELLSCHAFT_ = "Gesellschaft für Schwerionenforschung (GSI Darmstadt)"
+CANCER_THERAPY = "Cancer therapy"
 # Complete Periodic Table Data - All 118 Elements
 
 elements_data: Dict[Tuple[int, int], dict] = {
@@ -427,7 +437,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_14,
         "period": 3,
         "discovery_year": 1824,
-        "discovered_by": 'Jöns Jacob Berzelius',
+        "discovered_by": JONS_JACOB_,
         "electron_configuration": '[Ne] 3s² 3p²',
         "electronegativity": 1.9,
         "melting_point": 1687,
@@ -440,7 +450,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "²⁹Si": {"mass": 28.976495, "abundance": 4.685, "neutrons": 15},
             "³⁰Si": {"mass": 29.97377, "abundance": 3.092, "neutrons": 16}
         },
-        "applications": ['Semiconductors', 'Glass', 'Solar cells', 'Concrete'],
+        "applications": ['Semiconductors', 'Glass', SOLAR_CELLS, 'Concrete'],
         "description": "Essential for modern electronics, second most abundant element in crust. Silicon's semiconductor properties revolutionized the electronics industry. It's the basis of integrated circuits, solar cells, and transistors. In its dioxide form (silica), it's the main component of glass, sand, and quartz. Silicones, a family of synthetic polymers based on silicon, have diverse applications from sealants to medical implants."
     },
     (2, 14): {
@@ -480,7 +490,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_16,
         "period": 3,
         "discovery_year": -2000,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Ne] 3s² 3p⁴',
         "electronegativity": 2.58,
         "melting_point": 388.36,
@@ -660,7 +670,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "⁴⁹Ti": {"mass": 48.94787, "abundance": 5.41, "neutrons": 27},
             "⁵⁰Ti": {"mass": 49.944791, "abundance": 5.18, "neutrons": 28}
         },
-        "applications": ['Aircraft', 'Medical implants', 'Pigments', 'Jewelry'],
+        "applications": ['Aircraft', MEDICAL_IMPLANTS, 'Pigments', 'Jewelry'],
         "description": "Strong, lightweight, corrosion-resistant metal used extensively in aerospace. Titanium has the highest strength-to-weight ratio of any metal. It's biocompatible, making it ideal for medical implants and prosthetics. Titanium dioxide is widely used as a white pigment in paints, sunscreens, and food coloring. The metal is also used in chemical processing equipment due to its excellent corrosion resistance."
     },
     (3, 4): {
@@ -714,7 +724,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "⁵³Cr": {"mass": 52.940651, "abundance": 9.501, "neutrons": 29},
             "⁵⁴Cr": {"mass": 53.938882, "abundance": 2.365, "neutrons": 30}
         },
-        "applications": ['Stainless steel', 'Chrome plating', 'Pigments'],
+        "applications": [STAINLESS_STEEL, 'Chrome plating', 'Pigments'],
         "description": "Shiny metal used for corrosion-resistant plating and stainless steel. Chromium's name comes from the Greek word for color, reflecting its many colored compounds. It's essential for stainless steel production, providing corrosion resistance and a shiny finish. Chromium plating is used on automotive parts and bathroom fixtures. Chromium compounds are used as pigments, with chrome yellow and chrome green being historically important."
     },
     (3, 6): {
@@ -753,7 +763,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_8,
         "period": 4,
         "discovery_year": -2000,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Ar] 3d⁶ 4s²',
         "electronegativity": 1.83,
         "melting_point": 1811,
@@ -821,7 +831,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "⁶²Ni": {"mass": 61.928346, "abundance": 3.634, "neutrons": 34},
             "⁶⁴Ni": {"mass": 63.927967, "abundance": 0.926, "neutrons": 36}
         },
-        "applications": ['Stainless steel', 'Batteries', 'Coins', 'Plating'],
+        "applications": [STAINLESS_STEEL, 'Batteries', 'Coins', 'Plating'],
         "description": "Corrosion-resistant metal, main component of stainless steel. Nickel is widely used in alloys, with stainless steel being the most important application. It's also used in batteries, particularly nickel-metal hydride and nickel-cadmium types. Nickel-catalyzed reactions are important in organic chemistry. The five-cent coin is named after this element. Nickel is also essential for some enzymes in microorganisms."
     },
     (3, 10): {
@@ -835,7 +845,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_11,
         "period": 4,
         "discovery_year": -8000,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Ar] 3d¹⁰ 4s¹',
         "electronegativity": 1.9,
         "melting_point": 1357.77,
@@ -970,7 +980,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_16,
         "period": 4,
         "discovery_year": 1817,
-        "discovered_by": 'Jöns Jacob Berzelius',
+        "discovered_by": JONS_JACOB_,
         "electron_configuration": '[Ar] 3d¹⁰ 4s² 4p⁴',
         "electronegativity": 2.55,
         "melting_point": 494,
@@ -1070,7 +1080,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "⁸⁵Rb": {"mass": 84.911789, "abundance": 72.17, "neutrons": 48},
             "⁸⁷Rb": {"mass": 86.909181, "abundance": 27.83, "neutrons": 50, "half_life": '49 billion years'}
         },
-        "applications": ['Atomic clocks', 'Specialty glasses', 'Photoelectric cells'],
+        "applications": [ATOMIC_CLOCKS, 'Specialty glasses', 'Photoelectric cells'],
         "description": "Highly reactive alkali metal, used in atomic clocks. Rubidium is so reactive it ignites spontaneously in air. It's used in atomic clocks, which are the most accurate timekeeping devices. Rubidium vapor is used in magnetometers for geophysical exploration. Rubidium compounds are used in specialty glasses and ceramics. The element is also being researched for use in ion propulsion systems for spacecraft."
     },
     (4, 1): {
@@ -1177,7 +1187,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "⁹³Nb": {"mass": 92.906378, "abundance": 100, "neutrons": 52}
         },
-        "applications": ['Superalloys', 'Medical implants', 'Superconductors', 'Jewelry'],
+        "applications": ['Superalloys', MEDICAL_IMPLANTS, 'Superconductors', 'Jewelry'],
         "description": "Transition metal used in superalloys and medical implants. Niobium was originally named columbium in America. It's used in high-strength, low-alloy steels and superalloys for jet engines. Niobium-titanium and niobium-tin are important superconducting materials used in MRI magnets. The metal is also used in jewelry due to its hypoallergenic properties and ability to be anodized to various colors."
     },
     (4, 5): {
@@ -1235,7 +1245,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "⁹⁸Tc": {"mass": 97.907216, "abundance": 0.0, "neutrons": 55, "half_life": '4.2 million years'},
             "⁹⁹Tc": {"mass": 98.906254, "abundance": 0.0, "neutrons": 56, "half_life": '211,000 years'}
         },
-        "applications": ['Nuclear medicine', 'Industrial radiography', 'Scientific research'],
+        "applications": ['Nuclear medicine', 'Industrial radiography', SCIENTIFIC_RESEARCH],
         "description": 'First artificially produced element, radioactive metal. Technetium was the first element to be artificially produced, filling a gap in the periodic table. All technetium isotopes are radioactive. Technetium-99m is the most widely used radioisotope in nuclear medicine for diagnostic imaging. The element is produced as a fission product in nuclear reactors and is a significant component of nuclear waste.'
     },
     (4, 7): {
@@ -1266,7 +1276,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "¹⁰²Ru": {"mass": 101.904349, "abundance": 31.55, "neutrons": 58},
             "¹⁰⁴Ru": {"mass": 103.905433, "abundance": 18.62, "neutrons": 60}
         },
-        "applications": ['Electrical contacts', 'Chip resistors', 'Catalysts', 'Solar cells'],
+        "applications": ['Electrical contacts', 'Chip resistors', 'Catalysts', SOLAR_CELLS],
         "description": "Rare platinum-group metal used in electrical contacts. Ruthenium is one of the rarest elements on Earth. It's used in electrical contacts and chip resistors. Ruthenium dioxide is used in the chemical industry as a catalyst. The metal is added to platinum and palladium alloys to increase hardness. Ruthenium complexes are being researched for use in solar cells and cancer treatment."
     },
     (4, 8): {
@@ -1335,7 +1345,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_11,
         "period": 5,
         "discovery_year": -4000,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Kr] 4d¹⁰ 5s¹',
         "electronegativity": 1.93,
         "melting_point": 1234.93,
@@ -1419,7 +1429,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_14,
         "period": 5,
         "discovery_year": -3000,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Kr] 4d¹⁰ 5s² 5p²',
         "electronegativity": 1.96,
         "melting_point": 505.08,
@@ -1453,7 +1463,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_15,
         "period": 5,
         "discovery_year": -3000,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Kr] 4d¹⁰ 5s² 5p³',
         "electronegativity": 2.05,
         "melting_point": 903.78,
@@ -1497,7 +1507,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "¹²⁸Te": {"mass": 127.904463, "abundance": 31.74, "neutrons": 76},
             "¹³⁰Te": {"mass": 129.906224, "abundance": 34.08, "neutrons": 78}
         },
-        "applications": ['Solar cells', 'Thermoelectric devices', 'Optical discs', 'Metallurgy'],
+        "applications": [SOLAR_CELLS, 'Thermoelectric devices', 'Optical discs', 'Metallurgy'],
         "description": "Rare metalloid used in solar panels and thermoelectric devices. Tellurium was named after the Earth (Tellus). It's one of the rarest stable elements. Tellurium is used in cadmium telluride solar cells, which are among the most efficient thin-film photovoltaic technologies. It's also used in thermoelectric devices for power generation and cooling. Tellurium compounds are used in rewritable optical discs."
     },
     (4, 16): {
@@ -1582,7 +1592,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "¹³³Cs": {"mass": 132.905452, "abundance": 100, "neutrons": 78}
         },
-        "applications": ['Atomic clocks', 'Photoelectric cells', 'Oil drilling', 'Cancer therapy'],
+        "applications": [ATOMIC_CLOCKS, 'Photoelectric cells', 'Oil drilling', CANCER_THERAPY],
         "description": "Most reactive stable metal, used in atomic clocks. Cesium is the most electropositive and reactive of all stable elements. It's used in atomic clocks that define the international standard second. Cesium is also used in photoelectric cells and as a drilling fluid in oil exploration. The radioactive isotope cesium-137 is a significant component of nuclear fallout and is used in cancer therapy."
     },
     (5, 1): {
@@ -1687,7 +1697,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "¹⁸⁰Ta": {"mass": 179.947466, "abundance": 0.012, "neutrons": 107},
             "¹⁸¹Ta": {"mass": 180.947996, "abundance": 99.988, "neutrons": 108}
         },
-        "applications": ['Medical implants', 'Capacitors', 'Cutting tools', 'Chemical equipment'],
+        "applications": [MEDICAL_IMPLANTS, 'Capacitors', 'Cutting tools', 'Chemical equipment'],
         "description": "Corrosion-resistant metal used in electronics and medical implants. Tantalum is highly resistant to corrosion and is used in surgical implants and equipment. It's used in capacitors for electronic devices, particularly smartphones and computers. Tantalum carbide is one of the hardest materials known and is used in cutting tools. The metal is also used in chemical processing equipment and as an alloying element."
     },
     (5, 5): {
@@ -1843,7 +1853,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_11,
         "period": 6,
         "discovery_year": -4000,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Xe] 4f¹⁴ 5d¹⁰ 6s¹',
         "electronegativity": 2.54,
         "melting_point": 1337.33,
@@ -1868,7 +1878,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_12,
         "period": 6,
         "discovery_year": -1500,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Xe] 4f¹⁴ 5d¹⁰ 6s²',
         "electronegativity": 2.0,
         "melting_point": 234.32,
@@ -1925,7 +1935,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_14,
         "period": 6,
         "discovery_year": -7000,
-        "discovered_by": 'Ancient civilizations',
+        "discovered_by": ANCEINT_CIVILIZATION,
         "electron_configuration": '[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p²',
         "electronegativity": 1.87,
         "melting_point": 600.61,
@@ -1989,7 +1999,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁰⁹Po": {"mass": 208.98243, "abundance": 0.0, "neutrons": 125, "half_life": '125.2 years'}
         },
-        "applications": ['Neutron sources', 'Space probes', 'Anti-static devices'],
+        "applications": [NEUTRON_SOURCES, 'Space probes', 'Anti-static devices'],
         "description": "Rare radioactive metal, first element discovered by radioactivity. Polonium was the first element discovered by Marie and Pierre Curie through their study of pitchblende. It's intensely radioactive and is used as a neutron source in nuclear reactors. Polonium-210 was used in the assassination of Alexander Litvinenko. The element is also used in anti-static devices and as a heat source in space probes."
     },
     (5, 16): {
@@ -2014,7 +2024,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²¹⁰At": {"mass": 209.987148, "abundance": 0.0, "neutrons": 125, "half_life": '8.1 hours'}
         },
-        "applications": ['Cancer research', 'Scientific research'],
+        "applications": ['Cancer research', SCIENTIFIC_RESEARCH],
         "description": 'Rare radioactive halogen, used in cancer treatment research. Astatine is one of the rarest naturally occurring elements. All its isotopes are short-lived and radioactive. Astatine-211 is being researched for targeted alpha therapy in cancer treatment. The element is produced by bombarding bismuth with alpha particles. Due to its rarity and radioactivity, astatine has no significant commercial applications.'
     },
     (5, 17): {
@@ -2039,7 +2049,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²²²Rn": {"mass": 222.017578, "abundance": 0.0, "neutrons": 136, "half_life": '3.82 days'}
         },
-        "applications": ['Cancer therapy', 'Earthquake prediction', 'Home safety monitoring'],
+        "applications": [CANCER_THERAPY, 'Earthquake prediction', 'Home safety monitoring'],
         "description": "Radioactive noble gas, health hazard in homes. Radon is a radioactive noble gas produced by the decay of radium. It's a significant health hazard as the second leading cause of lung cancer after smoking. Radon seeps into buildings from the ground and can accumulate in basements. The gas is used in some cancer therapies and in earthquake prediction research. Radon levels are monitored in homes for safety."
     },
 
@@ -2066,7 +2076,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²²³Fr": {"mass": 223.019736, "abundance": 0.0, "neutrons": 136, "half_life": '22 minutes'}
         },
-        "applications": ['Scientific research', 'Atomic structure studies'],
+        "applications": [SCIENTIFIC_RESEARCH, 'Atomic structure studies'],
         "description": "Highly radioactive alkali metal, extremely rare. Francium is the second rarest naturally occurring element. It's highly radioactive with a half-life of only 22 minutes for its most stable isotope. Francium has no commercial applications due to its rarity and radioactivity. It's used in scientific research to study atomic structure and weak nuclear interactions. The element was the last naturally occurring element to be discovered."
     },
     (6, 1): {
@@ -2091,7 +2101,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²²⁶Ra": {"mass": 226.025409, "abundance": 0.0, "neutrons": 138, "half_life": '1600 years'}
         },
-        "applications": ['Cancer radiotherapy', 'Neutron sources', 'Industrial radiography'],
+        "applications": ['Cancer radiotherapy', NEUTRON_SOURCES, 'Industrial radiography'],
         "description": "Radioactive alkaline earth metal, used in cancer treatment. Radium was discovered by the Curies and was once widely used in luminous paints and medical treatments. Today, it's primarily used in cancer radiotherapy. Radium-226 is used in industrial radiography and as a neutron source. The element is highly toxic and radioactive, requiring careful handling. Radium's discovery led to the development of nuclear physics."
     },
     (6, 2): {
@@ -2134,7 +2144,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁶⁷Rf": {"mass": 267.0, "abundance": 0.0, "neutrons": 163, "half_life": '1.3 hours'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element, used in scientific research. Rutherfordium is a synthetic superheavy element named after Ernest Rutherford. It's produced by bombarding californium-249 with carbon-12 ions. The element has no commercial applications and is used only in scientific research. Its chemical properties are predicted to be similar to hafnium."
     },
     (6, 4): {
@@ -2159,7 +2169,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁷⁰Db": {"mass": 270.0, "abundance": 0.0, "neutrons": 165, "half_life": '1.2 minutes'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element with no commercial uses. Dubnium is named after the Russian town of Dubna, where it was first synthesized. It's produced by bombarding americium-243 with neon-22 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to tantalum."
     },
     (6, 5): {
@@ -2184,7 +2194,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁷¹Sg": {"mass": 271.0, "abundance": 0.0, "neutrons": 165, "half_life": '1.9 minutes'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Glenn Seaborg. Seaborgium is a synthetic element named in honor of Glenn T. Seaborg, who discovered many transuranic elements. It's produced by bombarding californium-249 with oxygen-18 ions. The element has no commercial applications and is used only in scientific research."
     },
     (6, 6): {
@@ -2198,7 +2208,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_7,
         "period": 7,
         "discovery_year": 1981,
-        "discovered_by": 'Gesellschaft für Schwerionenforschung (GSI Darmstadt)',
+        "discovered_by": GESELLSCHAFT_,
         "electron_configuration": '[Rn] 5f¹⁴ 6d⁵ 7s²',
         "electronegativity": None,
         "melting_point": None,
@@ -2209,7 +2219,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁷⁰Bh": {"mass": 270.0, "abundance": 0.0, "neutrons": 163, "half_life": '61 seconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Niels Bohr. Bohrium is a synthetic element produced by bombarding bismuth-209 with chromium-54 ions. It's named after the Danish physicist Niels Bohr. The element has no commercial applications. Its chemical properties are predicted to be similar to rhenium."
     },
     (6, 7): {
@@ -2223,7 +2233,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_8,
         "period": 7,
         "discovery_year": 1984,
-        "discovered_by": 'Gesellschaft für Schwerionenforschung (GSI Darmstadt)',
+        "discovered_by": GESELLSCHAFT_,
         "electron_configuration": '[Rn] 5f¹⁴ 6d⁶ 7s²',
         "electronegativity": None,
         "melting_point": None,
@@ -2234,7 +2244,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁷⁷Hs": {"mass": 277.0, "abundance": 0.0, "neutrons": 169, "half_life": '12 minutes'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after German state. Hassium is named after the German state of Hesse (Hassia in Latin), where it was discovered. It's produced by bombarding lead-208 with iron-58 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to osmium."
     },
     (6, 8): {
@@ -2248,7 +2258,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_9,
         "period": 7,
         "discovery_year": 1982,
-        "discovered_by": 'Gesellschaft für Schwerionenforschung (GSI Darmstadt)',
+        "discovered_by": GESELLSCHAFT_,
         "electron_configuration": '[Rn] 5f¹⁴ 6d⁷ 7s²',
         "electronegativity": None,
         "melting_point": None,
@@ -2259,7 +2269,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁷⁸Mt": {"mass": 278.0, "abundance": 0.0, "neutrons": 169, "half_life": '4.5 seconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Lise Meitner. Meitnerium is named in honor of Lise Meitner, who contributed to the discovery of nuclear fission. It's produced by bombarding bismuth-209 with iron-58 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to iridium."
     },
     (6, 9): {
@@ -2273,7 +2283,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_10,
         "period": 7,
         "discovery_year": 1994,
-        "discovered_by": 'Gesellschaft für Schwerionenforschung (GSI Darmstadt)',
+        "discovered_by": GESELLSCHAFT_,
         "electron_configuration": '[Rn] 5f¹⁴ 6d⁸ 7s²',
         "electronegativity": None,
         "melting_point": None,
@@ -2284,7 +2294,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁸¹Ds": {"mass": 281.0, "abundance": 0.0, "neutrons": 171, "half_life": '9.6 seconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Darmstadt. Darmstadtium is named after the German city of Darmstadt, where it was discovered. It's produced by bombarding lead-208 with nickel-62 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to platinum."
     },
     (6, 10): {
@@ -2298,7 +2308,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_11,
         "period": 7,
         "discovery_year": 1994,
-        "discovered_by": 'Gesellschaft für Schwerionenforschung (GSI Darmstadt)',
+        "discovered_by": GESELLSCHAFT_,
         "electron_configuration": '[Rn] 5f¹⁴ 6d⁹ 7s²',
         "electronegativity": None,
         "melting_point": None,
@@ -2309,7 +2319,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁸²Rg": {"mass": 282.0, "abundance": 0.0, "neutrons": 171, "half_life": '1.7 minutes'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Wilhelm Röntgen. Roentgenium is named after Wilhelm Conrad Röntgen, the discoverer of X-rays. It's produced by bombarding bismuth-209 with nickel-64 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to gold."
     },
     (6, 11): {
@@ -2323,7 +2333,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": GROUP_12,
         "period": 7,
         "discovery_year": 1996,
-        "discovered_by": 'Gesellschaft für Schwerionenforschung (GSI Darmstadt)',
+        "discovered_by": GESELLSCHAFT_,
         "electron_configuration": '[Rn] 5f¹⁴ 6d¹⁰ 7s²',
         "electronegativity": None,
         "melting_point": None,
@@ -2334,7 +2344,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁸⁵Cn": {"mass": 285.0, "abundance": 0.0, "neutrons": 173, "half_life": '29 seconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Nicolaus Copernicus. Copernicium is named after the astronomer Nicolaus Copernicus. It's produced by bombarding lead-208 with zinc-70 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to mercury."
     },
     (6, 12): {
@@ -2359,7 +2369,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁸⁶Nh": {"mass": 286.0, "abundance": 0.0, "neutrons": 173, "half_life": '0.58 seconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Japan. Nihonium is named after 'Nihon,' the Japanese name for Japan, where it was discovered. It's produced by bombarding bismuth-209 with zinc-70 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to thallium."
     },
     (6, 13): {
@@ -2384,7 +2394,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁸⁹Fl": {"mass": 289.0, "abundance": 0.0, "neutrons": 175, "half_life": '1.1 minutes'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Flerov Laboratory. Flerovium is named after the Flerov Laboratory of Nuclear Reactions in Dubna, Russia. It's produced by bombarding plutonium-244 with calcium-48 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to lead."
     },
     (6, 14): {
@@ -2409,7 +2419,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁹⁰Mc": {"mass": 290.0, "abundance": 0.0, "neutrons": 175, "half_life": '0.65 seconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Moscow region. Moscovium is named after the Moscow region, where it was discovered. It's produced by bombarding americium-243 with calcium-48 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to bismuth."
     },
     (6, 15): {
@@ -2434,7 +2444,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁹³Lv": {"mass": 293.0, "abundance": 0.0, "neutrons": 177, "half_life": '0.061 seconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Lawrence Livermore. Livermorium is named after the Lawrence Livermore National Laboratory in California. It's produced by bombarding curium-248 with calcium-48 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to polonium."
     },
     (6, 16): {
@@ -2459,7 +2469,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁹⁴Ts": {"mass": 294.0, "abundance": 0.0, "neutrons": 177, "half_life": '0.051 seconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Tennessee. Tennessine is named after the state of Tennessee, home to Oak Ridge National Laboratory and Vanderbilt University. It's produced by bombarding berkelium-249 with calcium-48 ions. The element has no commercial applications. Its chemical properties are predicted to be similar to astatine."
     },
     (6, 17): {
@@ -2484,7 +2494,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁹⁴Og": {"mass": 294.0, "abundance": 0.0, "neutrons": 176, "half_life": '0.89 milliseconds'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive superheavy element named after Yuri Oganessian. Oganesson is named after the Russian nuclear physicist Yuri Oganessian. It's produced by bombarding californium-249 with calcium-48 ions. The element has no commercial applications. As a noble gas, it's predicted to be a solid at room temperature due to relativistic effects."
     },
 
@@ -2651,7 +2661,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "¹⁵²Sm": {"mass": 151.919739, "abundance": 26.75, "neutrons": 90},
             "¹⁵⁴Sm": {"mass": 153.922209, "abundance": 22.75, "neutrons": 92}
         },
-        "applications": ['Permanent magnets', 'Nuclear control rods', 'Cancer therapy', 'Lasers'],
+        "applications": ['Permanent magnets', 'Nuclear control rods', CANCER_THERAPY, 'Lasers'],
         "description": "Hard, silvery rare earth metal used in magnets and lasers. Samarium is used in samarium-cobalt magnets, which have high resistance to demagnetization. It's used in nuclear reactor control rods due to its neutron-absorbing properties. Samarium-153 is used in medicine for pain relief in bone cancer. The metal is also used in optical lasers and masers."
     },
     (7, 9): {
@@ -2875,7 +2885,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "¹⁷⁴Yb": {"mass": 173.938862, "abundance": 31.83, "neutrons": 104},
             "¹⁷⁶Yb": {"mass": 175.942572, "abundance": 12.76, "neutrons": 106}
         },
-        "applications": ['Atomic clocks', 'Fiber lasers', 'Stainless steel', 'Nuclear medicine'],
+        "applications": [ATOMIC_CLOCKS, 'Fiber lasers', STAINLESS_STEEL, 'Nuclear medicine'],
         "description": "Soft, silvery rare earth metal used in atomic clocks and lasers. Ytterbium is used in atomic clocks that are more accurate than cesium clocks. It's used in fiber laser amplifiers and in stainless steel as a grain refiner. Ytterbium is also used in nuclear medicine and as a dopant in laser crystals."
     },
     (7, 17): {
@@ -2901,7 +2911,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "¹⁷⁵Lu": {"mass": 174.940772, "abundance": 97.41, "neutrons": 104},
             "¹⁷⁶Lu": {"mass": 175.942686, "abundance": 2.59, "neutrons": 105, "half_life": '38 billion years'}
         },
-        "applications": ['Catalysts', 'Cancer therapy', 'LEDs', 'PET scanners'],
+        "applications": ['Catalysts', CANCER_THERAPY, 'LEDs', 'PET scanners'],
         "description": "Hard, silvery rare earth metal used in catalysts and PET scanners. Lutetium is the last element in the lanthanide series. It's used as a catalyst in petroleum refining. Lutetium-177 is used in targeted radionuclide therapy for cancer treatment. The metal is also used in LED lights and in positron emission tomography (PET) scanners."
     },
 
@@ -2928,7 +2938,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²²⁷Ac": {"mass": 227.027752, "abundance": 0.0, "neutrons": 138, "half_life": '21.77 years'}
         },
-        "applications": ['Cancer therapy', 'Scientific research'],
+        "applications": [CANCER_THERAPY, SCIENTIFIC_RESEARCH],
         "description": 'Radioactive metal that glows in the dark, used in cancer therapy. Actinium is a soft, silvery-white radioactive metal. It glows faintly blue in the dark due to its radioactivity. Actinium-225 is used in targeted alpha therapy for cancer treatment. The element is produced as a decay product of uranium-235.'
     },
     (8, 4): {
@@ -2942,7 +2952,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "group": 'Actinides',
         "period": 7,
         "discovery_year": 1828,
-        "discovered_by": 'Jöns Jacob Berzelius',
+        "discovered_by": JONS_JACOB_,
         "electron_configuration": '[Rn] 6d² 7s²',
         "electronegativity": 1.3,
         "melting_point": 2115,
@@ -2978,7 +2988,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²³¹Pa": {"mass": 231.035884, "abundance": 0.0, "neutrons": 140, "half_life": '32,760 years'}
         },
-        "applications": ['Scientific research', 'Earth history studies'],
+        "applications": [SCIENTIFIC_RESEARCH, 'Earth history studies'],
         "description": "Radioactive metal used in scientific research. Protactinium is a dense, radioactive metal. It's one of the rarest naturally occurring elements. Protactinium-231 is used in scientific research to study Earth's history. The element is produced as a decay product of uranium-235. It has no commercial applications."
     },
     (8, 6): {
@@ -3114,7 +3124,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "²⁴⁷Cm": {"mass": 247.070354, "abundance": 0.0, "neutrons": 151, "half_life": '15.6 million years'},
             "²⁴⁸Cm": {"mass": 248.072349, "abundance": 0.0, "neutrons": 152, "half_life": '340,000 years'}
         },
-        "applications": ['Space probes', 'Scientific research'],
+        "applications": ['Space probes', SCIENTIFIC_RESEARCH],
         "description": 'Radioactive metal used in space probes and scientific research. Curium is a highly radioactive metal. Curium-244 is used as a power source in space probes. The element is produced by neutron bombardment of plutonium or americium in nuclear reactors. Curium has no commercial applications beyond scientific research.'
     },
     (8, 11): {
@@ -3140,7 +3150,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "²⁴⁷Bk": {"mass": 247.070307, "abundance": 0.0, "neutrons": 150, "half_life": '1,380 years'},
             "²⁴⁹Bk": {"mass": 249.074987, "abundance": 0.0, "neutrons": 152, "half_life": '330 days'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": 'Radioactive metal used in scientific research. Berkelium is produced by neutron bombardment of americium or curium in nuclear reactors. It has no commercial applications and is used only in scientific research. The element is named after Berkeley, California, where it was discovered.'
     },
     (8, 12): {
@@ -3168,7 +3178,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
             "²⁵¹Cf": {"mass": 251.079587, "abundance": 0.0, "neutrons": 153, "half_life": '898 years'},
             "²⁵²Cf": {"mass": 252.081626, "abundance": 0.0, "neutrons": 154, "half_life": '2.6 years'}
         },
-        "applications": ['Neutron sources', 'Oil well logging', 'Cancer treatment'],
+        "applications": [NEUTRON_SOURCES, 'Oil well logging', 'Cancer treatment'],
         "description": 'Radioactive metal used in neutron sources and scientific research. Californium is one of the few transuranic elements with practical applications. Californium-252 is a strong neutron emitter used in neutron radiography, oil well logging, and cancer treatment. The element is produced in nuclear reactors and is extremely expensive.'
     },
     (8, 13): {
@@ -3193,7 +3203,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁵²Es": {"mass": 252.08298, "abundance": 0.0, "neutrons": 153, "half_life": '471.7 days'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive metal used in scientific research. Einsteinium was discovered in the debris of the first hydrogen bomb test. It's produced by neutron bombardment of plutonium in nuclear reactors. The element has no commercial applications and is used only in scientific research. It's named after Albert Einstein."
     },
     (8, 14): {
@@ -3218,7 +3228,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁵⁷Fm": {"mass": 257.095105, "abundance": 0.0, "neutrons": 157, "half_life": '100.5 days'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive metal produced in nuclear explosions. Fermium was discovered in the debris of the first hydrogen bomb test. It's produced by intense neutron irradiation of lighter actinides. The element has no commercial applications. It's named after Enrico Fermi, the developer of the first nuclear reactor."
     },
     (8, 15): {
@@ -3243,7 +3253,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁵⁸Md": {"mass": 258.098431, "abundance": 0.0, "neutrons": 157, "half_life": '51.5 days'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive metal used in scientific research. Mendelevium was the first element to be discovered one atom at a time. It's produced by bombarding einsteinium with alpha particles. The element has no commercial applications. It's named after Dmitri Mendeleev, the creator of the periodic table."
     },
     (8, 16): {
@@ -3268,7 +3278,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁵⁹No": {"mass": 259.10103, "abundance": 0.0, "neutrons": 157, "half_life": '58 minutes'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive metal produced one atom at a time. Nobelium was produced by bombarding curium with carbon ions. The element has no commercial applications. It's named after Alfred Nobel, the founder of the Nobel Prize."
     },
     (8, 17): {
@@ -3293,7 +3303,7 @@ elements_data: Dict[Tuple[int, int], dict] = {
         "isotopes": {
             "²⁶²Lr": {"mass": 262.10961, "abundance": 0.0, "neutrons": 159, "half_life": '3.6 hours'}
         },
-        "applications": ['Scientific research'],
+        "applications": [SCIENTIFIC_RESEARCH],
         "description": "Radioactive metal, last actinide element. Lawrencium is produced by bombarding californium with boron ions or berkelium with oxygen ions. The element has no commercial applications. It's named after Ernest Lawrence, the inventor of the cyclotron. Lawrencium is predicted to have different chemical properties than earlier actinides due to relativistic effects."
     }
 

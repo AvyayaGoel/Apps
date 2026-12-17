@@ -86,7 +86,8 @@ class RemoveAtomCommand(Command):
             if b.a1 == self.atom_id or b.a2 == self.atom_id:
                 self.bonds_data.append({'a1': b.a1, 'a2': b.a2, 'type': b.type})
         self.mol.remove_atom(self.atom_id)
-        self.scene.remove_atom_item(self.atom_id)
+        self.scene._selected_atoms.discard(self.atom_id)
+        self.scene.rebuild()
 
     def undo(self) -> None:
         if self.atom_data is None:
@@ -96,13 +97,10 @@ class RemoveAtomCommand(Command):
         self.mol.atoms.append(atom)
         if atom.id >= self.mol.next_id:
             self.mol.next_id = atom.id + 1
-        self.scene.add_atom_item(atom)
         for bdata in self.bonds_data:
             if self.mol.bond_between(bdata['a1'], bdata['a2']) is None:
                 self.mol.add_bond(bdata['a1'], bdata['a2'], bdata['type'])
-                idx = self.mol.bond_between(bdata['a1'], bdata['a2'])
-                if idx is not None:
-                    self.scene.add_bond_item(self.mol.bonds[idx])
+        self.scene.rebuild()
 
 
 class AddBondCommand(Command):
@@ -145,16 +143,15 @@ class RemoveBondCommand(Command):
         bond = self.mol.bonds[self.bond_index]
         self.bond_data = {'a1': bond.a1, 'a2': bond.a2, 'type': bond.type}
         self.mol.remove_bond(self.bond_index)
-        self.scene.remove_bond_item(self.bond_index)
+        self.scene.rebuild()
 
     def undo(self) -> None:
         if self.bond_data is None:
             return
         if self.mol.bond_between(self.bond_data['a1'], self.bond_data['a2']) is None:
             self.mol.add_bond(self.bond_data['a1'], self.bond_data['a2'], self.bond_data['type'])
-            idx = self.mol.bond_between(self.bond_data['a1'], self.bond_data['a2'])
-            if idx is not None:
-                self.scene.add_bond_item(self.mol.bonds[idx])
+        # Rebuild scene
+        self.scene.rebuild()
 
 
 class MoveAtomsCommand(Command):

@@ -10,6 +10,7 @@ from typing import Optional, Tuple, List, Set
 
 import pubchempy as pcp
 import requests
+from PyQt6.QtCore import QStandardPaths
 from rdkit import Chem, RDLogger
 from rdkit.Chem import rdCoordGen, rdDepictor
 
@@ -19,9 +20,24 @@ from models import Molecule
 RDLogger.logger().setLevel(RDLogger.CRITICAL)
 logger = logging.getLogger(__name__)
 
-_CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.cache')
-os.makedirs(_CACHE_DIR, exist_ok=True)
-_NAME_CACHE_FILE = os.path.join(_CACHE_DIR, 'name_cache.json')
+
+def _get_cache_dir() -> str:
+    """Return a writable user‑specific cache directory for the app."""
+    try:
+        locations = QStandardPaths.standardLocations(
+            QStandardPaths.StandardLocation.AppLocalDataLocation
+        )
+        base = locations[0] if locations else os.path.expanduser("~")
+        cache_dir = os.path.join(base, "cache")
+    except Exception:
+        # Fallback to user home if Qt isn't fully initialised
+        cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "CarbonSimulator")
+    os.makedirs(cache_dir, exist_ok=True)
+    return cache_dir
+
+
+_CACHE_DIR = _get_cache_dir()
+_NAME_CACHE_FILE = os.path.join(_CACHE_DIR, "name_cache.json")
 _name_disk_cache: dict[str, str] = {}
 try:
     with open(_NAME_CACHE_FILE, 'r', encoding='utf-8') as f:

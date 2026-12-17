@@ -1369,7 +1369,7 @@ class SearchDropdown(QFrame):
         self.hide()
 
     @staticmethod
-    def _get_recent_searches(search_memory: dict, elements_dict: dict) -> list:
+    def _get_recent_searches(search_memory: dict | None, elements_dict: dict) -> list:
         """Get recent search elements."""
         if not search_memory:
             return []
@@ -1454,7 +1454,7 @@ class SearchDropdown(QFrame):
             self.list_widget.addItem(item)
             self.list_widget.setItemWidget(item, row)
 
-    def update_list(self, query: str, elements_dict: dict, search_memory: dict = None):
+    def update_list(self, query: str, elements_dict: dict, search_memory: dict | None = None):
         """Update the search list with results."""
         self.list_widget.clear()
         self._highlighted_row = -1
